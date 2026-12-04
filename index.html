@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#151718">
+  <meta name="description" content="A local chart workspace for stocks, crypto, and configurable strategy backtests.">
+  <title>Signal Desk</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="desk.css">
+  <script defer src="engine.js"></script>
+  <script defer src="desk.js"></script>
+</head>
+<body>
+  <header class="mast">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><h1>Signal Desk</h1></div>
+    <div id="chart-controls" class="chart-controls" aria-label="Active chart controls"></div>
+    <nav class="quick-studies" aria-label="Chart studies">
+      <button data-tab="indicators" aria-controls="study-panel">Indicators</button>
+      <button data-tab="strategies" aria-controls="study-panel">Strategies</button>
+    </nav>
+    <div><button id="fullscreen-button" type="button" aria-pressed="false">Full screen</button></div>
+    <nav class="layouts" aria-label="Chart layout">
+      <button data-layout="1" title="One chart" aria-label="Single chart"><span aria-hidden="true" class="layout-icon one"></span></button>
+      <button data-layout="2" title="Two charts" aria-label="Split charts"><span aria-hidden="true" class="layout-icon two"></span></button>
+      <button data-layout="4" title="Four charts" aria-label="Quad charts"><span aria-hidden="true" class="layout-icon four"></span></button>
+    </nav>
+    <button id="source-button" class="source-button">Market data</button>
+  </header>
+  <main class="workspace">
+    <nav class="drawing-tools" aria-label="Drawing tools">
+      <button type="button" data-draw="pan" aria-label="Pan chart" title="Pan chart"><span class="draw-icon icon-pan" aria-hidden="true"></span></button>
+      <button type="button" data-draw="trend" aria-label="Trendline" title="Trendline (choose two points)"><span class="draw-icon icon-trend" aria-hidden="true"></span></button>
+      <button type="button" data-draw="level" aria-label="Horizontal level" aria-keyshortcuts="Control+J" title="Horizontal level (Ctrl+J)"><span class="draw-icon icon-level" aria-hidden="true"></span></button>
+      <button type="button" id="undo-drawing" aria-label="Undo last drawing" title="Undo last drawing"><span class="draw-icon icon-undo" aria-hidden="true"></span></button>
+    </nav>
+    <section class="board" aria-label="Chart workspace">
+      <p id="drawing-hint" class="drawing-hint" role="status" hidden></p>
+      <div id="charts" class="charts" data-layout="2"></div>
+    </section>
+    <aside id="study-panel" class="inspector" aria-label="Active chart tools" hidden>
+      <header class="inspector-head">
+        <div><span class="subtle">Active chart</span><h2 id="active-title">BTC-USD</h2></div>
+        <div class="inspector-actions"><span id="active-interval" class="interval-label">15m</span><button id="close-studies" type="button" aria-label="Close chart tools">×</button></div>
+      </header>
+      <div id="study-body"></div>
+    </aside>
+  </main>
+  <p id="workspace-notice" class="workspace-notice" role="status" hidden></p>
+  <dialog id="data-dialog">
+    <form method="dialog" class="dialog-title"><h2>Market data</h2><button aria-label="Close">×</button></form>
+    <p>Choose a source for the active chart. Coinbase provides live crypto trades and historical candles. Alpaca provides delayed U.S. stock history using keys set on your local server. Demo candles are simulated.</p>
+    <p id="connection-state" role="status"></p>
+    <p>Import OHLCV candles into the active chart. CSV headers: <code>time,open,high,low,close,volume</code>. Use YYYY-MM-DD dates or ISO timestamps.</p>
+    <label class="file-label">Import CSV into active chart <input id="csv-file" type="file" accept=".csv,text/csv"></label>
+    <p id="import-status" role="status"></p>
+  </dialog>
+  <noscript>Enable JavaScript to open the chart workspace.</noscript>
+</body>
+</html>

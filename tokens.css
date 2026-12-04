@@ -1,0 +1,24 @@
+:root {
+  color-scheme: dark;
+  --base: #131617;
+  --chart: #171b1c;
+  --surface: #1b1f20;
+  --raised: #272d2d;
+  --rule: #323a38;
+  --grid: #272f2e;
+  --ink: #f0f0e9;
+  --muted: #aeb6b2;
+  --accent: #f4c36c;
+  --accent-ink: #231b10;
+  --accent-wash: #3d3222;
+  --up: #5ccbb0;
+  --down: #ef8c84;
+  --study-1: #73b7ed;
+  --study-2: #bba2ee;
+  --study-3: #f3c779;
+  --study-4: #9ac995;
+  --study-5: #ed9ebc;
+  --scrim: #0009;
+  --body: "Segoe UI", system-ui, sans-serif;
+  --numbers: "Cascadia Mono", Consolas, monospace;
+}
