@@ -1,5 +1,7 @@
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
+import electron from "vite-plugin-electron";
+import rendererPlugin from "vite-plugin-electron-renderer";
 import { defineConfig, loadEnv } from "vite";
 import { createMarketApi } from "./market-api.mjs";
 
@@ -16,6 +18,23 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [
       react(),
+      electron([
+        {
+          entry: "electron/main.ts",
+          onstart: ({ startup }) => startup(["."]),
+          vite: {
+            build: {
+              outDir: "electron/dist",
+              sourcemap: false,
+              rolldownOptions: {
+                external: ["vite"],
+                output: { entryFileNames: "main.js" },
+              },
+            },
+          },
+        },
+      ]),
+      rendererPlugin(),
       {
         name: "signal-desk-market-api",
         configureServer(server) { server.middlewares.use(marketApi); },
