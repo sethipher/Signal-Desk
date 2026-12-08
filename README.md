@@ -1,6 +1,8 @@
 # Signal Desk
 
-Signal Desk is a local chart workspace for U.S. stocks and crypto. Double-click `Start Signal Desk.cmd` with Node.js 22 or later installed, then open [Signal Desk on this computer](http://127.0.0.1:8765). A new workspace opens with live BTC-USD at 15-minute and one-hour intervals. Keep the server window open while using connected market data. Open `index.html` directly for demo candles and CSV import.
+Signal Desk is a local chart workspace for U.S. stocks and crypto. Double-click `Start Signal Desk.cmd` with Node.js 22.12 or later installed, then open [Signal Desk on this computer](http://127.0.0.1:8765). The launcher installs dependencies on the first run and starts Vite. A new workspace opens with live BTC-USD at 15-minute and one-hour intervals.
+
+The frontend uses React, TypeScript, and [TradingView Lightweight Charts™](https://tradingview.github.io/lightweight-charts/). Run `npm ci` once and `npm run dev` to develop locally. Use `npm run build` and then `npm run preview` to test the built app. Close the dev process before starting preview on the same port. Both Vite commands serve the market-data routes. Demo data and CSV imports work without an internet connection while Vite is running. See [NOTICE](NOTICE) for chart library attribution.
 
 Use the top toolbar to choose one, two, or four charts and switch intervals with a single click. Click a chart to select it. The toolbar applies to the selected chart. Each chart has its own symbol, interval, data source, indicators, and strategies. Enter a ticker and press **Go**. Use the mouse wheel to zoom, drag to pan, and **Reset** to return to the latest candles. Drag the candles left to make additional blank space beyond the latest price. **Indicators** and **Strategies** open a panel over the chart. **Full screen** hides the browser chrome when supported. Browser storage keeps the layout and study settings across sessions at the same address.
 
@@ -12,14 +14,14 @@ Use the left toolbar to draw. Select **Trendline** and click two points in the p
 - **Market** streams crypto trades through the public [Coinbase Exchange WebSocket](https://docs.cdp.coinbase.com/exchange/websocket-feed/channels) and refreshes official candles and volume about every 30 seconds from [Coinbase Exchange candles](https://docs.cdp.coinbase.com/api-reference/exchange-api/rest-api/products/get-product-candles). The forming candle updates with incoming trade prices. Indicators and backtests use closed candles. **Live** indicates the stream is connected and receiving prices. U.S. stocks use [Alpaca's historical bars API](https://docs.alpaca.markets/us/reference/stockbars) with the consolidated SIP feed requested at least 16 minutes behind real time. Use **Refresh** to request a stock update.
 - **CSV** works offline. Set the chart ticker first, then choose **Market data** and import a file with the columns `time,open,high,low,close,volume`. Dates may be YYYY-MM-DD or ISO timestamps with a timezone. The chart uses the candle interval already present in the file. Change the symbol before importing a new file for a different ticker.
 
-For Alpaca, create a local file named `.env` alongside the launcher with these two lines. Replace the placeholders on your machine and restart the server.
+For Alpaca, create a local file named `.env` alongside the launcher with these two lines. Replace the placeholders on your machine and restart Vite.
 
 ```dotenv
 APCA_API_KEY_ID=your_key_id
 APCA_API_SECRET_KEY=your_secret_key
 ```
 
-Keep `.env` private. The local server reads it and only sends the keys to Alpaca. Opening `index.html` directly and opening the served app use different browser storage.
+Keep `.env` private. The Vite market-data middleware reads the keys and sends them only to Alpaca. Saved layouts and drawings use the same browser storage as before when you keep the default address.
 
 ## Indicators and strategies
 

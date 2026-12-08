@@ -1,7 +1,7 @@
 "use strict";
 
-globalThis.DeskEngine = (() => {
-  const intervals = { "1m": 60, "5m": 300, "15m": 900, "1H": 3600, "1D": 86400 };
+const DeskEngine = (() => {
+  const intervals = { "1s": 1, "1m": 60, "5m": 300, "15m": 900, "1H": 3600, "1D": 86400 };
   const indicators = {
     sma: { name: "Simple moving average", label: "SMA", params: [["Length", 20, 1, 2000]] },
     ema: { name: "Exponential moving average", label: "EMA", params: [["Length", 50, 1, 2000]] },
@@ -167,10 +167,11 @@ globalThis.DeskEngine = (() => {
     }
   }
 
-  function demo(symbol, interval) {
-    const bases = { AAPL: 212, SPY: 578, NVDA: 129, "BTC-USD": 96500, "ETH-USD": 2900, "SOL-USD": 172 };
+  function demo(symbol, interval, before) {
+    const bases = { AAPL: 212, SPY: 578, NVDA: 129, "BTC-USD": 96500, "ETH-USD": 2900, "SOL-USD": 172, "XRP-USD": 1 };
     const base = bases[symbol] ?? 120;
-    let seed = Array.from(symbol + interval).reduce((n, char) => Math.imul(n ^ char.charCodeAt(0), 16777619), 2166136261) >>> 0;
+    const seedText = symbol + interval + (before?.t ?? "");
+    let seed = Array.from(seedText).reduce((n, char) => Math.imul(n ^ char.charCodeAt(0), 16777619), 2166136261) >>> 0;
     const rng = () => {
       seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
       return seed / 4294967296;
@@ -178,7 +179,7 @@ globalThis.DeskEngine = (() => {
     const step = intervals[interval] * 1000;
     const end = Date.UTC(2026, 10, 25, 16);
     const times = [];
-    for (let t = Math.floor(end / step) * step; times.length < 520; t -= step) {
+    for (let t = before ? before.t - step : Math.floor(end / step) * step; times.length < 520; t -= step) {
       const date = new Date(t);
       if (!symbol.includes("-")) {
         if (date.getUTCDay() === 0 || date.getUTCDay() === 6) continue;
@@ -186,6 +187,17 @@ globalThis.DeskEngine = (() => {
         if (interval !== "1D" && (minute < 14 * 60 + 30 || minute >= 21 * 60)) continue;
       }
       times.push(t);
+    }
+    if (before) {
+      let nextOpen = before.o;
+      return times.map(t => {
+        const c = nextOpen / (1 + (rng() - .5) * .006);
+        const o = c * Math.exp((rng() - .5) * .029 + Math.log(base / c) * .008);
+        const h = Math.max(o, c) * (1 + rng() * .008);
+        const l = Math.min(o, c) * (1 - rng() * .008);
+        nextOpen = o;
+        return { t, o, h, l, c, v: Math.round((.2 + rng() + Math.abs(c / o - 1) * 70) * 170000) };
+      }).reverse();
     }
     let last = base * .79;
     return times.reverse().map((t, i) => {
@@ -225,3 +237,5 @@ globalThis.DeskEngine = (() => {
 
   return { intervals, indicators, strategies, fee, series, backtest, demo, normalize, parseCsv };
 })();
+
+export default DeskEngine;

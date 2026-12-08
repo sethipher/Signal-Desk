@@ -2,11 +2,19 @@
 cd /d "%~dp0"
 where node >nul 2>&1
 if errorlevel 1 (
-  echo Node.js is required for connected market data. Open index.html for offline mode.
+  echo Node.js 22.12 or later is required to run Vite.
   pause
   exit /b 1
 )
-if not defined SIGNAL_DESK_PORT set SIGNAL_DESK_PORT=8765
-echo Open http://127.0.0.1:%SIGNAL_DESK_PORT% in your browser. Keep this window open.
-node --env-file-if-exists=.env server.mjs
+if not exist "node_modules\.bin\vite.cmd" (
+  call npm ci
+  if errorlevel 1 goto startup_failed
+)
+call npm run dev
 pause
+exit /b
+
+:startup_failed
+echo Signal Desk dependencies could not be installed. See the error above.
+pause
+exit /b 1
