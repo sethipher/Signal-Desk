@@ -1,0 +1,33 @@
+# Repository Guidelines
+
+## Project Structure & Module Organization
+
+- `src/main.tsx` assembles the React chart workspace. `src/PriceChart.tsx` handles Lightweight Charts rendering and drawing interactions, `src/Studies.tsx` handles study controls, and `src/components/` holds the top bar and drawing toolbar.
+- `src/model.ts` defines workspace state and persistence. `src/useMarket.ts` manages chart data and live updates. `engine.js` implements indicators and backtests, with types in `engine.d.ts`. `market-api.mjs` serves market-data routes through Vite.
+- `electron/main.ts` is the desktop entry point. Shared styles live in `desk.css` and `tokens.css`. The `inspo/` directory holds design reference images. Build output lands in `dist/` and `electron/dist/`.
+
+## Build, Test, and Development Commands
+
+Use Node.js 22.12 or newer.
+
+- `npm ci` installs dependencies from the lockfile.
+- `npm run dev` starts Vite on `127.0.0.1:8765` by default and launches Electron. `npm start` runs the same workflow.
+- `npm run typecheck` checks TypeScript without emitting files.
+- `npm run build` runs the type checker and builds the renderer and Electron entry.
+- `npm run preview` serves the built renderer with market-data routes. Stop the dev server first when both use the same port.
+
+## Coding Style & Naming Conventions
+
+Match the file's indentation. For example, `src/main.tsx` uses tabs and `src/PriceChart.tsx` uses two spaces. Use PascalCase for React components and types, camelCase for functions and variables, and `use` prefixes for hooks. Preserve strict TypeScript and update `engine.d.ts` when changing the engine's public API. The project has no configured formatter or linter.
+
+## Testing Guidelines
+
+There is no configured automated test runner or coverage threshold. Run `npm run build` and smoke-test affected workflows in Electron. Use Demo data for repeatable chart checks, and reload to verify changes to saved layouts, studies, or drawings.
+
+## Commit & Pull Request Guidelines
+
+Git history uses both plain subjects and prefixes such as `feat:`. Prefer short, descriptive subjects. In pull requests, summarize the visible changes, list the checks you ran, link related issues when available, and include screenshots for UI changes.
+
+## Local Configuration
+
+Keep Alpaca credentials in the ignored `.env` file. Demo data and CSV imports work without credentials.
