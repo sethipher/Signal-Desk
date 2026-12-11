@@ -49,6 +49,20 @@ export function closeWorkspaceTab(state: WorkspaceTabs, id: string): WorkspaceTa
   return { tabs, active };
 }
 
+export function dockedWorkspaceTabs(state: WorkspaceTabs, detached: string[]): WorkspaceTabs {
+  const tabs = state.tabs.filter(tab => !detached.includes(tab.id));
+  const active = tabs.find(tab => tab.id === state.active)?.id ?? tabs[0]?.id ?? "";
+  return { tabs, active };
+}
+
+export function moveWorkspaceTab(state: WorkspaceTabs, from: string, before: string): WorkspaceTabs {
+  const moving = state.tabs.find(tab => tab.id === from);
+  if (!moving || from === before || !state.tabs.some(tab => tab.id === before)) return state;
+  const tabs = state.tabs.filter(tab => tab.id !== from);
+  tabs.splice(tabs.findIndex(tab => tab.id === before), 0, moving);
+  return { ...state, tabs };
+}
+
 export function readStorage(key: string): string | null {
   try { return localStorage.getItem(key); }
   catch { return null; }

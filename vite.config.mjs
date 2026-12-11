@@ -25,6 +25,7 @@ export default defineConfig(({ mode }) => {
           vite: {
             build: {
               outDir: "electron/dist",
+              emptyOutDir: false,
               sourcemap: false,
               rolldownOptions: {
                 external: ["vite"],
@@ -33,6 +34,22 @@ export default defineConfig(({ mode }) => {
             },
           },
         },
+        {
+          onstart: ({ reload, startup }) => {
+            if (process.electronApp) reload();
+            else return startup(["."]);
+          },
+          vite: {
+            build: {
+              outDir: "electron/dist",
+              emptyOutDir: false,
+              rolldownOptions: {
+                input: "electron/preload.ts",
+                output: { format: "cjs", codeSplitting: false, entryFileNames: "preload.cjs" }
+              }
+            }
+          }
+        }
       ]),
       rendererPlugin(),
       {

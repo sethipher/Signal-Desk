@@ -253,6 +253,9 @@ body {
 .workspace-rename input { width: min(18ch, 24vw); }
 .workspace-tabs button { flex: 0 0 auto; max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .workspace-tabs button[aria-selected="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-wash); }
+.workspace-tabs [draggable="true"], .detached-workspace-name { cursor: grab; }
+.detached-workspace-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 8px; }
+.empty-workspace { align-self: center; justify-self: center; padding: 12px; color: var(--muted); }
 
 .chart-link-menu { position: relative; }
 .chart-link-menu summary {

@@ -13,5 +13,5 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src", "engine.d.ts", "electron/main.ts"]
+  "include": ["src", "engine.d.ts", "electron"]
 }

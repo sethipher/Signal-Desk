@@ -1,6 +1,15 @@
-import { app, BrowserWindow, dialog, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, screen, shell } from "electron";
+import type { IpcMainInvokeEvent, Rectangle } from "electron";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { desktopChannels, isWorkspaceId } from "../src/desktop-workspaces";
+import type { DesktopWindows } from "../src/desktop-workspaces";
+import { containsPoint, fitWindow } from "./window-placement";
 
 let mainWindow: BrowserWindow | undefined;
+let quitting = false;
+const detached = new Map<string, BrowserWindow>();
+const preload = join(dirname(fileURLToPath(import.meta.url)), "preload.cjs");
 
 async function appUrl(): Promise<string> {
   if (process.env.VITE_DEV_SERVER_URL) {
@@ -19,39 +28,109 @@ async function appUrl(): Promise<string> {
   return url;
 }
 
-async function start() {
-  const url = await appUrl();
-  const origin = new URL(url).origin;
-
-  mainWindow = new BrowserWindow({
-    title: "Signal Desk",
-    width: 1440,
-    height: 900,
+function makeWindow(origin: string, bounds: Partial<Rectangle> = {}) {
+  const window = new BrowserWindow({
+    title: "Signal Desk", width: 1440, height: 900, ...bounds,
     autoHideMenuBar: true,
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
-      sandbox: true
+      sandbox: true,
+      preload
     }
   });
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+  window.webContents.setWindowOpenHandler(({ url }) => {
     if (url === "https://www.tradingview.com/") {
       shell.openExternal(url).catch(console.error);
     }
     return { action: "deny" };
   });
-  mainWindow.webContents.on("will-navigate", (event) => {
+  window.webContents.on("will-navigate", (event) => {
     if (new URL(event.url).origin !== origin) event.preventDefault();
   });
+  return window;
+}
+
+function windowState(docked?: string): DesktopWindows {
+  return { detached: [...detached.keys()], docked };
+}
+
+function notifyPrimary(docked?: string) {
+  if (!mainWindow?.isDestroyed() && !quitting) mainWindow?.webContents.send(desktopChannels.changed, windowState(docked));
+}
+
+function focusWindow(window: BrowserWindow | undefined) {
+  if (!window || window.isDestroyed()) return false;
+  if (window.isMinimized()) window.restore();
+  window.focus();
+  return true;
+}
+
+async function start() {
+  const url = await appUrl();
+  const origin = new URL(url).origin;
+  mainWindow = makeWindow(origin);
+  mainWindow.on("close", event => {
+    if (quitting) return;
+    event.preventDefault();
+    app.quit();
+  });
+
+  function trusted(event: IpcMainInvokeEvent) {
+    return event.senderFrame === event.sender.mainFrame && new URL(event.senderFrame.url).origin === origin;
+  }
+  function fromPrimary(event: IpcMainInvokeEvent) {
+    return trusted(event) && event.sender === mainWindow?.webContents;
+  }
+  function openDetached(id: string, bounds: Rectangle) {
+    const child = makeWindow(origin, bounds);
+    detached.set(id, child);
+    child.on("closed", () => {
+      detached.delete(id);
+      notifyPrimary(id);
+    });
+    const target = new URL(url);
+    target.searchParams.set("workspace", id);
+    notifyPrimary();
+    void child.loadURL(target.href).catch(error => {
+      if (!child.isDestroyed()) {
+        console.error("Could not load workspace window", error);
+        child.close();
+      }
+    });
+  }
+
+  ipcMain.handle(desktopChannels.get, event => trusted(event) ? windowState() : { detached: [] });
+  ipcMain.handle(desktopChannels.detach, (event, id: unknown, atCursor: unknown) => {
+    if (!fromPrimary(event) || !isWorkspaceId(id) || quitting || !mainWindow) return false;
+    if (detached.has(id)) return focusWindow(detached.get(id));
+    const cursor = screen.getCursorScreenPoint();
+    const primary = mainWindow.getBounds();
+    if (atCursor === true && containsPoint(primary, cursor)) return false;
+    const point = atCursor === true ? cursor : { x: primary.x + 56, y: primary.y + 42 };
+    const area = screen.getDisplayNearestPoint(point).workArea;
+    const bounds = fitWindow({ ...point, width: Math.min(primary.width, 1200), height: Math.min(primary.height, 820) }, area);
+    openDetached(id, bounds);
+    return true;
+  });
+  ipcMain.handle(desktopChannels.dock, (event, id: unknown, atCursor: unknown) => {
+    if (!trusted(event) || !isWorkspaceId(id) || !mainWindow || quitting) return false;
+    const child = detached.get(id);
+    if (!child || (event.sender !== child.webContents && !fromPrimary(event))) return false;
+    if (atCursor === true && !containsPoint(mainWindow.getBounds(), screen.getCursorScreenPoint())) return false;
+    child.close();
+    focusWindow(mainWindow);
+    return true;
+  });
+  ipcMain.handle(desktopChannels.focus, (event, id: unknown) =>
+    fromPrimary(event) && isWorkspaceId(id) && focusWindow(detached.get(id)));
+
   await mainWindow.loadURL(url);
 }
 
 if (app.requestSingleInstanceLock()) {
-  app.on("second-instance", () => {
-    if (!mainWindow || mainWindow.isDestroyed()) return;
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    mainWindow.focus();
-  });
+  app.on("second-instance", () => { focusWindow(mainWindow); });
+  app.on("before-quit", () => { quitting = true; });
   app.on("window-all-closed", () => app.quit());
   app.whenReady().then(start).catch((error: unknown) => {
     console.error(error);

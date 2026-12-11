@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createWorkspace, readWorkspace } from "../src/model.ts";
-import { addWorkspaceTab, closeWorkspaceTab, originalWorkspace, readWorkspaceTabs, renameWorkspaceTab, workspaceKey } from "../src/workspaces.ts";
+import { addWorkspaceTab, closeWorkspaceTab, dockedWorkspaceTabs, moveWorkspaceTab, originalWorkspace, readWorkspaceTabs, renameWorkspaceTab, workspaceKey } from "../src/workspaces.ts";
 
 test("new workspace tabs have independent names and storage keys", () => {
   const first = readWorkspaceTabs(null);
@@ -56,4 +56,13 @@ test("the legacy single workspace keeps its drawings and BTC selection", () => {
   assert.equal(restored.active, 1);
   assert.equal(restored.panes[1].source, "market");
   assert.deepEqual(restored.drawings, legacy.drawings);
+});
+
+test("the primary strip falls back to a docked tab and restores the same IDs after docking", () => {
+  const state = addWorkspaceTab(addWorkspaceTab(readWorkspaceTabs(null), "second"), "third");
+  const reordered = moveWorkspaceTab(state, "third", originalWorkspace);
+  assert.deepEqual(reordered.tabs.map(tab => tab.id), ["third", originalWorkspace, "second"]);
+  assert.equal(dockedWorkspaceTabs(reordered, ["third"]).active, originalWorkspace);
+  assert.equal(dockedWorkspaceTabs(reordered, ["third", originalWorkspace, "second"]).active, "");
+  assert.deepEqual(dockedWorkspaceTabs(reordered, []), reordered);
 });
