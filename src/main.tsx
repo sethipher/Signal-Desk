@@ -5,9 +5,11 @@ import { PriceChart } from "./PriceChart";
 import { Studies } from "./Studies";
 import { Sidebar } from "./components/sidebar.js";
 import { TopBar } from "./components/topbar";
+import { WorkspaceTabs } from "./components/workspace-tabs";
 import { useMarket } from "./useMarket";
-import { drawingKey, emptyDrawings, formatPrice, loadWorkspace, storageKey, supportsSecondInterval } from "./model";
+import { drawingKey, emptyDrawings, formatPrice, readWorkspace, storageKey, supportsSecondInterval } from "./model";
 import type { Anchor, Bar, Drawing, Interval, Layout, Pane, Source, StrategyResult, StudyTab, Tool } from "./model";
+import { addWorkspaceTab, closeWorkspaceTab, originalWorkspace, readStorage, readWorkspaceTabs, renameWorkspaceTab, workspaceKey, workspaceTabsKey } from "./workspaces";
 
 const priceDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 const secondPriceDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "medium", timeZone: "UTC" });
@@ -41,8 +43,9 @@ function ChartPane({ pane, index, active, activate, onPoint, onDrawingChange, st
 	</article>;
 }
 
-function App() {
-	const [state, setState] = useState(loadWorkspace);
+function WorkspaceView({ id }: { id: string }) {
+	const key = workspaceKey(id);
+	const [state, setState] = useState(() => readWorkspace(readStorage(key) ?? (id === originalWorkspace ? readStorage(storageKey) : null), location.protocol === "file:"));
 	const [panel, setPanel] = useState(false);
 	const [tool, setTool] = useState<Tool>("pan");
 	const [draft, setDraft] = useState<{ index: number; start: Anchor }>();
@@ -60,9 +63,9 @@ function App() {
 	}, []);
 
 	useEffect(() => {
-		try { localStorage.setItem(storageKey, JSON.stringify(state)); }
+		try { localStorage.setItem(key, JSON.stringify(state)); }
 		catch { setNotice("Browser storage unavailable or full."); }
-	}, [state]);
+	}, [key, state]);
 	useEffect(() => {
 		const key = (event: KeyboardEvent) => {
 			if (dialog.current?.open) return;
@@ -245,6 +248,37 @@ function App() {
 			<p><a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">TradingView Lightweight Charts™</a><br />
 				Copyright © 2025 TradingView, Inc.</p>
 		</dialog>
+	</>;
+}
+
+function App() {
+	const [state, setState] = useState(() => readWorkspaceTabs(readStorage(workspaceTabsKey)));
+	const [error, setError] = useState("");
+	function updateTabs(next: typeof state) {
+		setState(next);
+		try {
+			localStorage.setItem(workspaceTabsKey, JSON.stringify(next));
+			return true;
+		} catch {
+			setError("Workspace tabs could not be saved.");
+			return false;
+		}
+	}
+	return <>
+		<WorkspaceTabs state={state} onSelect={id => updateTabs({ ...state, active: id })}
+			onAdd={() => updateTabs(addWorkspaceTab(state, crypto.randomUUID()))}
+			onRename={(id, name) => updateTabs(renameWorkspaceTab(state, id, name))}
+			onClose={id => {
+				const next = closeWorkspaceTab(state, id);
+				if (next === state) return;
+				if (updateTabs(next)) {
+					try { localStorage.removeItem(workspaceKey(id)); } catch {}
+				}
+			}} />
+		{error && <p className="workspace-notice" role="status">{error}</p>}
+		<div className="workspace-content" id="workspace-content" role="tabpanel" aria-labelledby={`tab-${state.active}`}>
+			<WorkspaceView key={state.active} id={state.active} />
+		</div>
 	</>;
 }
 

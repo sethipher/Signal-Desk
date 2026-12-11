@@ -225,6 +225,35 @@ body {
   grid-template-rows: auto minmax(0, 1fr);
 }
 
+.workspace-content {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+}
+
+.workspace-strip, .workspace-tabs, .workspace-rename {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.workspace-strip {
+  padding: 5px 12px;
+  background: var(--base);
+  border-bottom: 1px solid var(--rule);
+}
+
+.workspace-tabs {
+  overflow-x: auto;
+  padding: 2px;
+}
+
+.workspace-strip button, .workspace-strip input[type="text"] { min-height: 29px; }
+.workspace-rename input { width: min(18ch, 24vw); }
+.workspace-tabs button { flex: 0 0 auto; max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-tabs button[aria-selected="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-wash); }
+
 .board {
   position: relative;
   min-width: 0;

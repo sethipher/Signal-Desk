@@ -31,9 +31,9 @@ export const formatPrice = (value: number) => value.toLocaleString("en-US", {
 export const studyToken = (index: number) => "--study-" + (index % 5 + 1);
 export const cssColor = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
-export function loadWorkspace(): Workspace {
+export function readWorkspace(raw: string | null, fileMode = false): Workspace {
   try {
-    const saved: Workspace = JSON.parse(localStorage.getItem(storageKey) ?? "null");
+    const saved: Workspace = JSON.parse(raw ?? "null");
     if (saved?.panes?.length === 4 && [1, 2, 4].includes(saved.layout)) {
       const btc = saved.panes.slice(0, saved.layout).findIndex(pane => pane.symbol === "BTC-USD" && pane.source !== "csv");
       if (!saved.version && btc >= 0) {
@@ -43,13 +43,17 @@ export function loadWorkspace(): Workspace {
       return { ...saved, version: 2, active: Math.max(0, Math.min(saved.layout - 1, saved.active || 0)), drawings: saved.drawings ?? {} };
     }
   } catch {}
+  return createWorkspace(fileMode);
+}
+
+export function createWorkspace(fileMode = false): Workspace {
   const defaults: Array<[string, Interval, Source]> = [
     ["BTC-USD", "15m", "market"], ["BTC-USD", "1H", "market"], ["SPY", "1D", "demo"], ["ETH-USD", "1H", "market"]
   ];
   return {
     version: 2, layout: 2, active: 0, tab: "indicators", drawings: {},
     panes: defaults.map(([symbol, interval, source], index) => ({
-      symbol, interval, source: location.protocol === "file:" ? "demo" : source, csv: [], strategies: [],
+      symbol, interval, source: fileMode ? "demo" : source, csv: [], strategies: [],
       indicators: [{ kind: "ema", params: [index === 1 ? 34 : 20] }, { kind: "volume", params: [] }]
     }))
   };
