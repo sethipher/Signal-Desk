@@ -10,6 +10,8 @@ import type {
 import engine from "../engine.js";
 import { cssColor, formatPrice, studyToken } from "./model";
 import type { Anchor, Bar, Drawing, Interval, StrategyResult, Study, Tool } from "./model";
+import { candleAtTime, intersectDateRange } from "./chart-links";
+import type { ChartLinkSignal, DateRange } from "./chart-links";
 
 type CandleSeries = ISeriesApi<"Candlestick">;
 type Subplot = { series: ISeriesApi<"Line"> | ISeriesApi<"Histogram">; study: Study; line: number };
@@ -160,12 +162,16 @@ interface Props {
   indicators: Study[]; tests: StrategyResult[]; reset: number; tool: Tool; start?: Anchor;
   active: boolean; drawings: Drawing[]; onPoint: (anchor: Anchor) => void; onHover: (bar: Bar | null) => void;
   onDrawingChange: (drawing: Drawing, replacement?: Drawing) => void;
+  linkedTime?: number | null; linkedRange?: DateRange; onLinkSignal(signal: ChartLinkSignal): void;
   loadOlder?: () => void; historyStatus?: string; historyError?: boolean;
 }
 interface ChartInstance {
   chart: IChartApi; candles: CandleSeries; markerLayer: ISeriesMarkersPluginApi<Time>; trends: TrendOverlay;
   studies: Subplot[]; sourceBars: Bar[]; displayed: Bar[]; dataset: string; levels: Map<Drawing, IPriceLine>; rangeReady: boolean;
   restoreRange?: { from: number; to: number };
+  appliedLinkRange?: DateRange;
+  linkedCrosshair?: boolean;
+  rangeGestureUntil: number;
   select: (drawing?: Drawing) => void;
   cancelDrag: () => void;
 }
@@ -228,6 +234,10 @@ export function PriceChart(props: Props) {
       const data = instance.current?.displayed;
       const i = event.logical;
       latest.current.onHover(bar && i !== undefined && data ? data[i] ?? null : null);
+      if (event.sourceEvent) {
+        state.linkedCrosshair = false;
+        latest.current.onLinkSignal({ channel: "crosshair", time: typeof event.time === "number" ? event.time : null });
+      }
       if (latest.current.start) {
         const end = event.point && event.paneIndex === 0 ? point(event.point.x, event.point.y) : undefined;
         trends.draft = { start: latest.current.start, end };
@@ -247,7 +257,7 @@ export function PriceChart(props: Props) {
     };
     const state: ChartInstance = {
       chart, candles, markerLayer, trends, studies: [], sourceBars: [], displayed: [], dataset: "",
-      levels: new Map(), rangeReady: false, select, cancelDrag
+      levels: new Map(), rangeReady: false, rangeGestureUntil: 0, select, cancelDrag
     };
     instance.current = state;
     const panePoint = (event: PointerEvent) => {
@@ -330,7 +340,19 @@ export function PriceChart(props: Props) {
         latest.current.onDrawingChange(drawing);
       }
     };
-    const clearHover = () => host.classList.remove("drawing-hover");
+    const clearHover = () => {
+      host.classList.remove("drawing-hover");
+      latest.current.onLinkSignal({ channel: "crosshair", time: null });
+    };
+    const markRangeGesture = (event: WheelEvent | PointerEvent) => {
+      if (event.type === "wheel" || ("pointerType" in event && (event.buttons & 1 || event.pointerType === "touch"))) {
+        state.rangeGestureUntil = performance.now() + 500;
+      }
+    };
+    const shareRange = (range: ReturnType<typeof scale.getVisibleRange>) => {
+      if (!state.rangeReady || performance.now() > state.rangeGestureUntil || typeof range?.from !== "number" || typeof range.to !== "number") return;
+      latest.current.onLinkSignal({ channel: "range", range: { from: range.from, to: range.to } });
+    };
     const checkHistory = (range: ReturnType<typeof scale.getVisibleLogicalRange>) => {
       const current = latest.current;
       if (state.rangeReady && state.dataset === current.dataset && range && range.from < 90 && !current.historyError) current.loadOlder?.();
@@ -342,7 +364,10 @@ export function PriceChart(props: Props) {
     host.addEventListener("lostpointercapture", cancelDrag);
     host.addEventListener("pointerleave", clearHover);
     host.addEventListener("keydown", keyDown);
+    host.addEventListener("wheel", markRangeGesture, { capture: true, passive: true });
+    host.addEventListener("pointermove", markRangeGesture, true);
     scale.subscribeVisibleLogicalRangeChange(checkHistory);
+    scale.subscribeVisibleTimeRangeChange(shareRange);
     chart.subscribeCrosshairMove(crosshair);
     return () => {
       host.removeEventListener("pointerdown", pointerDown, true);
@@ -352,8 +377,11 @@ export function PriceChart(props: Props) {
       host.removeEventListener("lostpointercapture", cancelDrag);
       host.removeEventListener("pointerleave", clearHover);
       host.removeEventListener("keydown", keyDown);
+      host.removeEventListener("wheel", markRangeGesture, true);
+      host.removeEventListener("pointermove", markRangeGesture, true);
       cancelDrag();
       scale.unsubscribeVisibleLogicalRangeChange(checkHistory);
+      scale.unsubscribeVisibleTimeRangeChange(shareRange);
       chart.unsubscribeCrosshairMove(crosshair);
       instance.current = null;
       chart.remove();
@@ -366,6 +394,8 @@ export function PriceChart(props: Props) {
     const isNew = state.dataset !== props.dataset;
     if (isNew) {
       state.rangeReady = false;
+      state.rangeGestureUntil = 0;
+      state.appliedLinkRange = undefined;
       state.restoreRange = undefined;
       state.cancelDrag();
       state.select();
@@ -465,6 +495,33 @@ export function PriceChart(props: Props) {
   }, [props.bars, props.dataset, props.historyReady, props.interval]);
 
   useEffect(() => {
+    const state = instance.current;
+    const range = props.linkedRange;
+    if (!state?.rangeReady || !range || state.appliedLinkRange === range) return;
+    const available = intersectDateRange(range, state.displayed);
+    if (!available) return;
+    state.appliedLinkRange = range;
+    state.rangeGestureUntil = 0;
+    state.chart.timeScale().setVisibleRange({ from: available.from as UTCTimestamp, to: available.to as UTCTimestamp });
+  }, [props.linkedRange, props.bars, props.historyReady, props.dataset]);
+
+  useEffect(() => {
+    const state = instance.current;
+    if (!state) return;
+    const time = props.linkedTime;
+    const bar = typeof time === "number" ? candleAtTime(state.displayed, time, engine.intervals[props.interval]) : undefined;
+    if (bar) {
+      state.linkedCrosshair = true;
+      state.chart.setCrosshairPosition(bar.c, utc(bar.t), state.candles);
+      latest.current.onHover(bar);
+    } else if (state.linkedCrosshair) {
+      state.linkedCrosshair = false;
+      state.chart.clearCrosshairPosition();
+      latest.current.onHover(null);
+    }
+  }, [props.linkedTime, props.bars, props.forming, props.dataset, props.interval]);
+
+  useEffect(() => {
     instance.current?.chart.timeScale().applyOptions({ timeVisible: props.interval !== "1D", secondsVisible: props.interval === "1s" });
   }, [props.interval]);
 
@@ -506,7 +563,10 @@ export function PriceChart(props: Props) {
 
   useEffect(() => {
     const state = instance.current;
-    if (state) scrollToLatest(state.chart, state.displayed.length);
+    if (state && props.reset) {
+      state.rangeGestureUntil = performance.now() + 500;
+      scrollToLatest(state.chart, state.displayed.length);
+    }
   }, [props.reset]);
 
   useEffect(() => {

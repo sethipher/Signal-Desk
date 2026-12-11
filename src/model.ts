@@ -17,9 +17,12 @@ export interface Anchor { t: number; price: number }
 export type Drawing = { kind: "level"; price: number } | { kind: "trend"; start: Anchor; end: Anchor };
 export type Tool = "pan" | "trend" | "level";
 export type Layout = 1 | 2 | 4;
+export type LinkGroup = "A" | "B" | "C" | "D";
+export const linkGroups: LinkGroup[] = ["A", "B", "C", "D"];
 export interface Workspace {
   version: number; layout: Layout; active: number; tab: StudyTab; panes: Pane[];
   drawings: Record<string, Drawing[]>;
+  groups?: Array<LinkGroup | null>;
 }
 
 export const storageKey = "signal-desk-v1";

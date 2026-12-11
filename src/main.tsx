@@ -6,19 +6,26 @@ import { Studies } from "./Studies";
 import { Sidebar } from "./components/sidebar.js";
 import { TopBar } from "./components/topbar";
 import { WorkspaceTabs } from "./components/workspace-tabs";
+import { ChartLinkMenu } from "./components/chart-link-menu";
 import { useMarket } from "./useMarket";
-import { drawingKey, emptyDrawings, formatPrice, readWorkspace, storageKey, supportsSecondInterval } from "./model";
-import type { Anchor, Bar, Drawing, Interval, Layout, Pane, Source, StrategyResult, StudyTab, Tool } from "./model";
+import { drawingKey, emptyDrawings, formatPrice, storageKey } from "./model";
+import type { Anchor, Bar, Drawing, Interval, Layout, Pane, Source, StrategyResult, StudyTab, Tool, Workspace } from "./model";
 import { addWorkspaceTab, closeWorkspaceTab, originalWorkspace, readStorage, readWorkspaceTabs, renameWorkspaceTab, workspaceKey, workspaceTabsKey } from "./workspaces";
+import { updateChart } from "./chart-links";
+import type { ChartLinkSignal, DateRange } from "./chart-links";
+import { useChartLinks } from "./useChartLinks";
+import { editWorkspace, removeStored, serializeWorkspaceEdits, useStored, workspaceSnapshot } from "./workspace-storage";
 
 const priceDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 const secondPriceDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "medium", timeZone: "UTC" });
 const quantity = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 
-function ChartPane({ pane, index, active, activate, onPoint, onDrawingChange, start, drawings, tool, reset, refresh, onTests }: {
+function ChartPane({ pane, index, active, activate, onPoint, onDrawingChange, start, drawings, tool, reset, refresh, onTests,
+	linkedTime, linkedRange, onLinkSignal }: {
 	pane: Pane; index: number; active: boolean; activate(): void; onPoint(anchor: Anchor): void; start?: Anchor;
 	onDrawingChange(drawing: Drawing, replacement?: Drawing): void;
 	drawings: Drawing[]; tool: Tool; reset: number; refresh: number; onTests(index: number, tests: StrategyResult[]): void;
+	linkedTime?: number | null; linkedRange?: DateRange; onLinkSignal(signal: ChartLinkSignal): void;
 }) {
 	const data = useMarket(pane, refresh);
 	const [hover, setHover] = useState<Bar | null>(null);
@@ -39,13 +46,14 @@ function ChartPane({ pane, index, active, activate, onPoint, onDrawingChange, st
 		<PriceChart symbol={pane.symbol} interval={pane.interval} dataset={dataset} bars={data.bars} forming={data.forming} historyReady={data.historyReady}
 			active={active} indicators={pane.indicators} tests={tests} reset={reset} tool={tool} start={start} drawings={drawings}
 			onPoint={onPoint} onHover={setHover} onDrawingChange={onDrawingChange}
+			linkedTime={linkedTime} linkedRange={linkedRange} onLinkSignal={onLinkSignal}
 			loadOlder={data.loadOlder} historyStatus={data.historyStatus} historyError={data.historyError} />
 	</article>;
 }
 
 function WorkspaceView({ id }: { id: string }) {
-	const key = workspaceKey(id);
-	const [state, setState] = useState(() => readWorkspace(readStorage(key) ?? (id === originalWorkspace ? readStorage(storageKey) : null), location.protocol === "file:"));
+	const raw = useStored(workspaceKey(id), id === originalWorkspace ? storageKey : undefined);
+	const state = workspaceSnapshot(id, raw);
 	const [panel, setPanel] = useState(false);
 	const [tool, setTool] = useState<Tool>("pan");
 	const [draft, setDraft] = useState<{ index: number; start: Anchor }>();
@@ -58,14 +66,12 @@ function WorkspaceView({ id }: { id: string }) {
 	const [importStatus, setImportStatus] = useState("");
 	const dialog = useRef<HTMLDialogElement>(null);
 	const pane = state.panes[state.active];
+	const storageError = () => setNotice("Workspace changes could not be saved.");
+	const links = useChartLinks(id, state, storageError);
 	const recordTests = useCallback((index: number, results: StrategyResult[]) => {
 		setTests(current => ({ ...current, [index]: results }));
 	}, []);
 
-	useEffect(() => {
-		try { localStorage.setItem(key, JSON.stringify(state)); }
-		catch { setNotice("Browser storage unavailable or full."); }
-	}, [key, state]);
 	useEffect(() => {
 		const key = (event: KeyboardEvent) => {
 			if (dialog.current?.open) return;
@@ -83,15 +89,13 @@ function WorkspaceView({ id }: { id: string }) {
 		};
 	}, []);
 
+	function setState(edit: (previous: Workspace) => Workspace) {
+		void serializeWorkspaceEdits(() => {
+			if (!editWorkspace(id, edit)) storageError();
+		}).catch(storageError);
+	}
 	function updatePane(index: number, patch: Partial<Pane>) {
-		setState(previous => ({
-			...previous, panes: previous.panes.map((item, i) => {
-				if (i !== index) return item;
-				const next = { ...item, ...patch };
-				if (next.interval === "1s" && next.source === "market" && !supportsSecondInterval(next.symbol, next.source)) next.interval = "1m";
-				return next;
-			})
-		}));
+		setState(previous => ({ ...previous, panes: previous.panes.map((item, i) => i === index ? updateChart(item, patch) : item) }));
 	}
 	function activate(index: number) {
 		if (index === state.active) return;
@@ -111,11 +115,11 @@ function WorkspaceView({ id }: { id: string }) {
 		}
 		setDraft(undefined);
 		setSymbolError("");
-		updatePane(state.active, { symbol, source: pane.source === "csv" && symbol !== pane.symbol ? "demo" : pane.source });
+		links.changeChart(state.active, { symbol });
 	}
 	function chooseInterval(interval: Interval) {
 		setDraft(undefined);
-		updatePane(state.active, { interval });
+		links.changeChart(state.active, { interval });
 	}
 	function chooseSource(source: Source) {
 		setDraft(undefined);
@@ -185,6 +189,8 @@ function WorkspaceView({ id }: { id: string }) {
 			pane={pane}
 			active={state.active}
 			layout={state.layout}
+			linkMenu={<ChartLinkMenu group={links.group} settings={links.channels}
+				onGroup={links.chooseGroup} onChannel={links.chooseChannel} />}
 			studyTab={state.tab}
 			studyPanelOpen={panel}
 			onSymbol={chooseSymbol}
@@ -218,6 +224,8 @@ function WorkspaceView({ id }: { id: string }) {
 							start={draft?.index === index ? draft.start : undefined}
 							drawings={state.drawings[drawingKey(item)] ?? emptyDrawings}
 							tool={tool} reset={resets[index]} refresh={refreshes[index]} onTests={recordTests}
+							linkedTime={links.linkedTime(index)} linkedRange={links.linkedRange(index)}
+							onLinkSignal={signal => links.publish(index, signal)}
 						/>)
 					}
 				</div>
@@ -272,7 +280,7 @@ function App() {
 				const next = closeWorkspaceTab(state, id);
 				if (next === state) return;
 				if (updateTabs(next)) {
-					try { localStorage.removeItem(workspaceKey(id)); } catch {}
+					removeStored(workspaceKey(id));
 				}
 			}} />
 		{error && <p className="workspace-notice" role="status">{error}</p>}

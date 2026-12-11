@@ -254,6 +254,30 @@ body {
 .workspace-tabs button { flex: 0 0 auto; max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .workspace-tabs button[aria-selected="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-wash); }
 
+.chart-link-menu { position: relative; }
+.chart-link-menu summary {
+  cursor: pointer;
+  padding: 8px;
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  background: var(--surface);
+  font-size: .875rem;
+}
+.chart-link-panel {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  top: calc(100% + 6px);
+  min-width: 190px;
+  background: var(--raised);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 10px;
+  font-size: .875rem;
+}
+.chart-link-panel > label, .chart-link-panel fieldset { display: grid; gap: 5px; }
+.chart-link-panel fieldset { margin: 10px 0 0; border: 1px solid var(--rule); }
+
 .board {
   position: relative;
   min-width: 0;

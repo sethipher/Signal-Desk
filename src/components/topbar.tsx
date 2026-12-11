@@ -1,6 +1,7 @@
 import engine from "../../engine.js";
 import { supportsSecondInterval } from "../model";
 import type { Interval, Layout, Pane, Source, StudyTab } from "../model";
+import type { ReactNode } from "react";
 
 const cryptoMarkets = ["BTC-USD", "ETH-USD", "SOL-USD", "XRP-USD"];
 const suggestions = [...cryptoMarkets, "AAPL", "SPY", "NVDA"];
@@ -12,6 +13,7 @@ interface Props {
 	pane: Pane;
 	active: number;
 	layout: Layout;
+	linkMenu: ReactNode;
 	studyTab: StudyTab;
 	studyPanelOpen: boolean;
 	onSymbol(symbol: string): void;
@@ -23,7 +25,7 @@ interface Props {
 	onLayout(layout: Layout): void;
 }
 
-export function TopBar({ pane, active, layout, studyTab, studyPanelOpen, onSymbol, onInterval, onSource,
+export function TopBar({ pane, active, layout, linkMenu, studyTab, studyPanelOpen, onSymbol, onInterval, onSource,
 	onReset, onRefresh, onStudyTab, onLayout }: Props) {
 	return (
 		<header className="mast">
@@ -34,7 +36,7 @@ export function TopBar({ pane, active, layout, studyTab, studyPanelOpen, onSymbo
 				<h1>Signal Desk</h1>
 			</div>
 			<div id="chart-controls" className="chart-toolbar" aria-label="Active chart controls">
-				{/* <form 
+				<form
 					className="ticker-form" 
 					key={`${active}:${pane.symbol}`} 
 					onSubmit={event => {
@@ -46,7 +48,7 @@ export function TopBar({ pane, active, layout, studyTab, studyPanelOpen, onSymbo
 					<input type="text" name="symbol" aria-label={`Ticker for chart ${active + 1}`} list="known-tickers"
 						defaultValue={pane.symbol} maxLength={24} spellCheck={false} required />
 					<button>Go</button>
-				</form> */}
+				</form>
 				<datalist id="known-tickers">
 					{suggestions.map(symbol => <option key={symbol} value={symbol} />)}
 				</datalist>
@@ -113,6 +115,7 @@ export function TopBar({ pane, active, layout, studyTab, studyPanelOpen, onSymbo
 					</button>
 				)}
 			</nav>
+			{linkMenu}
 			{/* <button className="source-button" onClick={onOpenData}>Market data</button> */}
 		</header>
 	);
