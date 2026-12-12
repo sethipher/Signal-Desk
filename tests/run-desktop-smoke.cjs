@@ -25,6 +25,17 @@ const server = createServer(async (request, response) => {
   } catch { response.writeHead(404).end(); }
 });
 
+async function runElectron(profile, url, phase) {
+  const child = spawn(electron, [join(__dirname, "desktop-smoke.cjs")], {
+    env: { ...process.env, SIGNAL_DESK_TEST_PROFILE: profile, SIGNAL_DESK_TEST_URL: url, SIGNAL_DESK_TEST_PHASE: phase },
+    stdio: ["ignore", "pipe", "pipe"], windowsHide: true, timeout: 35000
+  });
+  child.stdout.pipe(process.stdout);
+  child.stderr.pipe(process.stderr);
+  const [code, signal] = await once(child, "close");
+  if (code !== 0) throw Error(`Electron smoke test failed during ${phase} (${code ?? signal})`);
+}
+
 async function main() {
   const prefix = join(tmpdir(), "signal-desk-smoke-");
   const profile = await mkdtemp(prefix);
@@ -32,13 +43,8 @@ async function main() {
     server.listen(0, "127.0.0.1");
     await once(server, "listening");
     const url = `http://127.0.0.1:${server.address().port}/`;
-    const child = spawn(electron, [join(__dirname, "desktop-smoke.cjs"), profile, url], {
-      stdio: ["ignore", "pipe", "pipe"], windowsHide: true, timeout: 35000
-    });
-    child.stdout.pipe(process.stdout);
-    child.stderr.pipe(process.stderr);
-    const [code, signal] = await once(child, "close");
-    if (code !== 0) throw Error(`Electron smoke test failed (${code ?? signal})`);
+    await runElectron(profile, url, "exercise");
+    await runElectron(profile, url, "restore");
   } finally {
     server.close();
     if (profile.startsWith(prefix)) await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });

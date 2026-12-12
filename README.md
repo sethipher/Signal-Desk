@@ -8,6 +8,15 @@ Use the top toolbar to choose one, two, or four charts and switch intervals with
 
 Use the left toolbar to draw. Select **Trendline** and click two points in the price chart. Select **Horizontal level** or press **Ctrl+J**, then click the desired price. **Esc** cancels and **Undo last drawing** removes the most recent drawing for the active symbol and data source. Completed drawings are shared by panes with the same symbol and source, and remain anchored across timeframes and reloads. If your browser reserves Ctrl+J, use the toolbar button.
 
+## Desktop workspaces
+
+- Use **+** to open a workspace tab and **Rename** to name it. Each tab keeps its chart layout, active chart, tickers, intervals, studies, and drawings.
+- To sync charts, select a chart, open **Link charts**, and assign it to a group. Other charts in the same group can be in any workspace or pop-out. Groups sync symbols by default. Turn on interval, crosshair time, or visible date range as needed. Time and date-range sync uses the chart history available in each window.
+- In Electron, click **Pop out** or drag a tab outside the main window. Drag the workspace name back to the main tab strip or click **Dock workspace** to return it. Closing a pop-out also returns its tab to the main window.
+- On relaunch, Signal Desk restores the tab strip, active charts, and pop-outs, along with window positions, sizes, and maximized or full-screen state. If a saved monitor is unavailable, the window opens on the primary display.
+
+Run `npm test` for the unit suite. Run `npm run build` followed by `npm run test:desktop` to exercise the Electron workflow and relaunch with a disposable profile.
+
 ## Market data
 
 - **Demo** candles are simulated. They let you try both markets and all studies offline.

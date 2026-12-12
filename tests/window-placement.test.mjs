@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { containsPoint, fitWindow } from "../electron/window-placement.ts";
+import { containsPoint, fitWindow, restoreWindowBounds } from "../electron/window-placement.ts";
 import { isWorkspaceId } from "../src/desktop-workspaces.ts";
 
 test("drag hit testing supports a secondary monitor with negative coordinates", () => {
@@ -21,4 +21,13 @@ test("the desktop bridge accepts only generated workspace identifiers", () => {
   assert.equal(isWorkspaceId("a4e238cd-7df1-48f5-82ac-bba03cf0de8d"), true);
   assert.equal(isWorkspaceId("../../another-window"), false);
   assert.equal(isWorkspaceId(null), false);
+});
+
+test("saved geometries keep their monitor or move to the primary display when disconnected", () => {
+  const primary = { x: 0, y: 0, width: 1600, height: 900 };
+  const secondary = { x: -1000, y: -100, width: 1000, height: 760 };
+  const saved = { x: -990, y: -75, width: 900, height: 600 };
+  assert.deepEqual(restoreWindowBounds(saved, primary, [secondary]), saved);
+  assert.deepEqual(restoreWindowBounds(saved, primary, []), { x: 350, y: 150, width: 900, height: 600 });
+  assert.deepEqual(restoreWindowBounds({ ...saved, x: -50 }, primary, [secondary]), { x: 0, y: 0, width: 900, height: 600 });
 });

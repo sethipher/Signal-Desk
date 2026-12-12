@@ -4,12 +4,52 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { desktopChannels, isWorkspaceId } from "../src/desktop-workspaces";
 import type { DesktopWindows } from "../src/desktop-workspaces";
-import { containsPoint, fitWindow } from "./window-placement";
+import { containsPoint, fitWindow, restoreWindowBounds } from "./window-placement";
+import { readWindowSession, writeWindowSession } from "./window-session";
+import type { SavedWindow, WindowSession } from "./window-session";
 
 let mainWindow: BrowserWindow | undefined;
 let quitting = false;
+let sessionPath: string | undefined;
+let sessionSave: ReturnType<typeof setTimeout> | undefined;
 const detached = new Map<string, BrowserWindow>();
 const preload = join(dirname(fileURLToPath(import.meta.url)), "preload.cjs");
+
+function windowGeometry(window: BrowserWindow): SavedWindow {
+  return {
+    bounds: window.getNormalBounds(),
+    mode: window.isFullScreen() ? "fullscreen" : window.isMaximized() ? "maximized" : "normal"
+  };
+}
+
+function saveWindows() {
+  clearTimeout(sessionSave);
+  if (!sessionPath || !mainWindow || mainWindow.isDestroyed()) return;
+  const windows: WindowSession = { version: 1, main: windowGeometry(mainWindow), detached: [] };
+  for (const [id, window] of detached) {
+    if (!window.isDestroyed()) windows.detached.push({ id, window: windowGeometry(window) });
+  }
+  try { writeWindowSession(sessionPath, windows); }
+  catch (error) { console.error("Could not save Signal Desk window placement", error); }
+}
+
+function scheduleSave() {
+  if (quitting) return;
+  clearTimeout(sessionSave);
+  sessionSave = setTimeout(saveWindows, 150);
+  sessionSave.unref();
+}
+
+function applySavedMode(window: BrowserWindow, mode: SavedWindow["mode"]) {
+  if (mode === "maximized") window.maximize();
+  if (mode === "fullscreen") window.setFullScreen(true);
+}
+
+function boundsOnDisplay(saved: SavedWindow) {
+  const primary = screen.getPrimaryDisplay();
+  const others = screen.getAllDisplays().filter(display => display.id !== primary.id);
+  return restoreWindowBounds(saved.bounds, primary.workArea, others.map(display => display.workArea));
+}
 
 async function appUrl(): Promise<string> {
   if (process.env.VITE_DEV_SERVER_URL) {
@@ -48,6 +88,12 @@ function makeWindow(origin: string, bounds: Partial<Rectangle> = {}) {
   window.webContents.on("will-navigate", (event) => {
     if (new URL(event.url).origin !== origin) event.preventDefault();
   });
+  window.on("move", scheduleSave);
+  window.on("resize", scheduleSave);
+  window.on("maximize", scheduleSave);
+  window.on("unmaximize", scheduleSave);
+  window.on("enter-full-screen", scheduleSave);
+  window.on("leave-full-screen", scheduleSave);
   return window;
 }
 
@@ -69,12 +115,15 @@ function focusWindow(window: BrowserWindow | undefined) {
 async function start() {
   const url = await appUrl();
   const origin = new URL(url).origin;
-  mainWindow = makeWindow(origin);
+  sessionPath = join(app.getPath("userData"), "workspace-windows.json");
+  const saved = readWindowSession(sessionPath);
+  mainWindow = makeWindow(origin, saved.main && boundsOnDisplay(saved.main));
   mainWindow.on("close", event => {
     if (quitting) return;
     event.preventDefault();
     app.quit();
   });
+  if (saved.main) applySavedMode(mainWindow, saved.main.mode);
 
   function trusted(event: IpcMainInvokeEvent) {
     return event.senderFrame === event.sender.mainFrame && new URL(event.senderFrame.url).origin === origin;
@@ -82,16 +131,19 @@ async function start() {
   function fromPrimary(event: IpcMainInvokeEvent) {
     return trusted(event) && event.sender === mainWindow?.webContents;
   }
-  function openDetached(id: string, bounds: Rectangle) {
+  function openDetached(id: string, bounds: Rectangle, mode: SavedWindow["mode"] = "normal") {
     const child = makeWindow(origin, bounds);
     detached.set(id, child);
     child.on("closed", () => {
       detached.delete(id);
       notifyPrimary(id);
+      scheduleSave();
     });
+    applySavedMode(child, mode);
     const target = new URL(url);
     target.searchParams.set("workspace", id);
     notifyPrimary();
+    scheduleSave();
     void child.loadURL(target.href).catch(error => {
       if (!child.isDestroyed()) {
         console.error("Could not load workspace window", error);
@@ -125,12 +177,17 @@ async function start() {
   ipcMain.handle(desktopChannels.focus, (event, id: unknown) =>
     fromPrimary(event) && isWorkspaceId(id) && focusWindow(detached.get(id)));
 
+  for (const entry of saved.detached) openDetached(entry.id, boundsOnDisplay(entry.window), entry.window.mode);
   await mainWindow.loadURL(url);
 }
 
 if (app.requestSingleInstanceLock()) {
   app.on("second-instance", () => { focusWindow(mainWindow); });
-  app.on("before-quit", () => { quitting = true; });
+  app.on("before-quit", () => {
+    quitting = true;
+    saveWindows();
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.session.flushStorageData();
+  });
   app.on("window-all-closed", () => app.quit());
   app.whenReady().then(start).catch((error: unknown) => {
     console.error(error);

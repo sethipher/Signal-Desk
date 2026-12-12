@@ -363,6 +363,7 @@ export function PriceChart(props: Props) {
     host.addEventListener("pointercancel", cancelDrag);
     host.addEventListener("lostpointercapture", cancelDrag);
     host.addEventListener("pointerleave", clearHover);
+    host.addEventListener("mouseleave", clearHover);
     host.addEventListener("keydown", keyDown);
     host.addEventListener("wheel", markRangeGesture, { capture: true, passive: true });
     host.addEventListener("pointermove", markRangeGesture, true);
@@ -376,6 +377,7 @@ export function PriceChart(props: Props) {
       host.removeEventListener("pointercancel", cancelDrag);
       host.removeEventListener("lostpointercapture", cancelDrag);
       host.removeEventListener("pointerleave", clearHover);
+      host.removeEventListener("mouseleave", clearHover);
       host.removeEventListener("keydown", keyDown);
       host.removeEventListener("wheel", markRangeGesture, true);
       host.removeEventListener("pointermove", markRangeGesture, true);

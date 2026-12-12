@@ -306,11 +306,12 @@ function App() {
 	}
 	if (detachedId && desktop) {
 		const tab = state.tabs.find(item => item.id === detachedId);
-		if (tab) return <>
-			<DetachedWorkspaceBar tab={tab} onDock={atCursor =>
-				runDesktop(() => desktop.dock(tab.id, atCursor), "The workspace could not be docked.", atCursor)} />
+		return <>
+			<DetachedWorkspaceBar tab={tab ?? { id: detachedId, name: "Workspace" }} onDock={atCursor =>
+				runDesktop(() => desktop.dock(detachedId, atCursor), "The workspace could not be docked.", atCursor)} />
 			{error && <p className="workspace-notice" role="status">{error}</p>}
-			<div className="workspace-content"><WorkspaceView key={tab.id} id={tab.id} /></div>
+			{tab ? <div className="workspace-content"><WorkspaceView key={tab.id} id={tab.id} /></div>
+				: <p className="empty-workspace" role="status">This workspace is missing from local storage.</p>}
 		</>;
 	}
 	if (desktop && !windows) return <p className="empty-workspace" role="status">{error || "Loading workspaces…"}</p>;
