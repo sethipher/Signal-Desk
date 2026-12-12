@@ -6,7 +6,7 @@ import { addWorkspaceTab, closeWorkspaceTab, dockedWorkspaceTabs, moveWorkspaceT
 test("new workspace tabs have independent names and storage keys", () => {
   const first = readWorkspaceTabs(null);
   const added = addWorkspaceTab(first, "second");
-  assert.deepEqual(added.tabs.map(tab => tab.name), ["Workspace 1", "Workspace 2"]);
+  assert.deepEqual(added.tabs.map(tab => tab.name), ["Chart 1", "Chart 2"]);
   assert.equal(added.active, "second");
   assert.notEqual(workspaceKey(originalWorkspace), workspaceKey("second"));
   const renamed = renameWorkspaceTab(added, "second", "  Crypto  ");
@@ -62,6 +62,7 @@ test("the primary strip falls back to a docked tab and restores the same IDs aft
   const state = addWorkspaceTab(addWorkspaceTab(readWorkspaceTabs(null), "second"), "third");
   const reordered = moveWorkspaceTab(state, "third", originalWorkspace);
   assert.deepEqual(reordered.tabs.map(tab => tab.id), ["third", originalWorkspace, "second"]);
+  assert.deepEqual(moveWorkspaceTab(reordered, "third", null).tabs.map(tab => tab.id), [originalWorkspace, "second", "third"]);
   assert.equal(dockedWorkspaceTabs(reordered, ["third"]).active, originalWorkspace);
   assert.equal(dockedWorkspaceTabs(reordered, ["third", originalWorkspace, "second"]).active, "");
   assert.deepEqual(dockedWorkspaceTabs(reordered, []), reordered);

@@ -2,8 +2,8 @@ import { app, BrowserWindow, dialog, ipcMain, screen, shell } from "electron";
 import type { IpcMainInvokeEvent, Rectangle } from "electron";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { desktopChannels, isWorkspaceId } from "../src/desktop-workspaces";
-import type { DesktopWindows } from "../src/desktop-workspaces";
+import { desktopChannels, isTabDragPoint, isWorkspaceId, tabStripHeight } from "../src/desktop-workspaces";
+import type { DesktopWindows, TabDrop } from "../src/desktop-workspaces";
 import { containsPoint, fitWindow, restoreWindowBounds } from "./window-placement";
 import { readWindowSession, writeWindowSession } from "./window-session";
 import type { SavedWindow, WindowSession } from "./window-session";
@@ -72,6 +72,10 @@ function makeWindow(origin: string, bounds: Partial<Rectangle> = {}) {
   const window = new BrowserWindow({
     title: "Signal Desk", width: 1440, height: 900, ...bounds,
     autoHideMenuBar: true,
+    ...(process.platform === "win32" ? {
+      titleBarStyle: "hidden" as const,
+      titleBarOverlay: { color: "#0c0c0c", symbolColor: "#f0f0e9", height: tabStripHeight }
+    } : {}),
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
@@ -153,29 +157,46 @@ async function start() {
   }
 
   ipcMain.handle(desktopChannels.get, event => trusted(event) ? windowState() : { detached: [] });
-  ipcMain.handle(desktopChannels.detach, (event, id: unknown, atCursor: unknown) => {
-    if (!fromPrimary(event) || !isWorkspaceId(id) || quitting || !mainWindow) return false;
-    if (detached.has(id)) return focusWindow(detached.get(id));
-    const cursor = screen.getCursorScreenPoint();
-    const primary = mainWindow.getBounds();
-    if (atCursor === true && containsPoint(primary, cursor)) return false;
-    const point = atCursor === true ? cursor : { x: primary.x + 56, y: primary.y + 42 };
-    const area = screen.getDisplayNearestPoint(point).workArea;
-    const bounds = fitWindow({ ...point, width: Math.min(primary.width, 1200), height: Math.min(primary.height, 820) }, area);
-    openDetached(id, bounds);
-    return true;
-  });
-  ipcMain.handle(desktopChannels.dock, (event, id: unknown, atCursor: unknown) => {
+  ipcMain.handle(desktopChannels.dropTab, (event, id: unknown, gesture?: TabDrop) => {
     if (!trusted(event) || !isWorkspaceId(id) || !mainWindow || quitting) return false;
+    if (!isTabDragPoint(gesture?.start) || !isTabDragPoint(gesture?.end)) return false;
+    const source = BrowserWindow.fromWebContents(event.sender);
+    if (!source) return false;
+    const content = source.getContentBounds();
+    const zoom = event.sender.getZoomFactor();
+    const toScreen = ({ x, y }: TabDrop["start"]) => ({
+      x: Math.round(content.x + x * zoom), y: Math.round(content.y + y * zoom)
+    });
+    const start = toScreen(gesture.start);
+    const end = toScreen(gesture.end);
+    const primary = mainWindow.getContentBounds();
+    const strip = { ...primary, height: tabStripHeight };
     const child = detached.get(id);
-    if (!child || (event.sender !== child.webContents && !fromPrimary(event))) return false;
-    if (atCursor === true && !containsPoint(mainWindow.getBounds(), screen.getCursorScreenPoint())) return false;
-    child.close();
-    focusWindow(mainWindow);
+    const area = screen.getDisplayNearestPoint(end).workArea;
+    if (fromPrimary(event)) {
+      if (child || !containsPoint(strip, start) || containsPoint({ ...strip, height: tabStripHeight + 24 }, end)) return false;
+      openDetached(id, fitWindow({
+        x: Math.round(end.x - 48), y: Math.round(end.y - 18),
+        width: Math.min(primary.width, 1200), height: Math.min(primary.height, 820)
+      }, area));
+      return true;
+    }
+    if (!child || event.sender !== child.webContents) return false;
+    const childBounds = child.getContentBounds();
+    if (!containsPoint({ ...childBounds, height: tabStripHeight }, start)) return false;
+    if (mainWindow.isVisible() && !mainWindow.isMinimized() &&
+        containsPoint(strip, end) && !containsPoint(childBounds, end)) {
+      child.close();
+      focusWindow(mainWindow);
+    } else if (!child.isFullScreen()) {
+      const bounds = child.getNormalBounds();
+      if (child.isMaximized()) child.unmaximize();
+      child.setBounds(fitWindow({
+        ...bounds, x: Math.round(bounds.x + end.x - start.x), y: Math.round(bounds.y + end.y - start.y)
+      }, area));
+    }
     return true;
   });
-  ipcMain.handle(desktopChannels.focus, (event, id: unknown) =>
-    fromPrimary(event) && isWorkspaceId(id) && focusWindow(detached.get(id)));
 
   for (const entry of saved.detached) openDetached(entry.id, boundsOnDisplay(entry.window), entry.window.mode);
   await mainWindow.loadURL(url);

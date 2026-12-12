@@ -28,7 +28,7 @@ const server = createServer(async (request, response) => {
 async function runElectron(profile, url, phase) {
   const child = spawn(electron, [join(__dirname, "desktop-smoke.cjs")], {
     env: { ...process.env, SIGNAL_DESK_TEST_PROFILE: profile, SIGNAL_DESK_TEST_URL: url, SIGNAL_DESK_TEST_PHASE: phase },
-    stdio: ["ignore", "pipe", "pipe"], windowsHide: true, timeout: 35000
+    stdio: ["ignore", "pipe", "pipe"], timeout: 35000
   });
   child.stdout.pipe(process.stdout);
   child.stderr.pipe(process.stderr);

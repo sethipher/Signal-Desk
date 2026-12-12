@@ -26,13 +26,13 @@ export function readWorkspaceTabs(raw: string | null): WorkspaceTabs {
       if (tabs.length) return { tabs, active: ids.has(saved.active) ? saved.active : tabs[0].id };
     }
   } catch {}
-  return { tabs: [{ id: originalWorkspace, name: "Workspace 1" }], active: originalWorkspace };
+  return { tabs: [{ id: originalWorkspace, name: "Chart 1" }], active: originalWorkspace };
 }
 
 export function addWorkspaceTab(state: WorkspaceTabs, id: string): WorkspaceTabs {
   let number = 1;
-  while (state.tabs.some(tab => tab.name === `Workspace ${number}`)) number++;
-  return { tabs: [...state.tabs, { id, name: `Workspace ${number}` }], active: id };
+  while (state.tabs.some(tab => tab.name === `Chart ${number}`)) number++;
+  return { tabs: [...state.tabs, { id, name: `Chart ${number}` }], active: id };
 }
 
 export function renameWorkspaceTab(state: WorkspaceTabs, id: string, name: string): WorkspaceTabs {
@@ -55,11 +55,11 @@ export function dockedWorkspaceTabs(state: WorkspaceTabs, detached: string[]): W
   return { tabs, active };
 }
 
-export function moveWorkspaceTab(state: WorkspaceTabs, from: string, before: string): WorkspaceTabs {
+export function moveWorkspaceTab(state: WorkspaceTabs, from: string, before: string | null): WorkspaceTabs {
   const moving = state.tabs.find(tab => tab.id === from);
-  if (!moving || from === before || !state.tabs.some(tab => tab.id === before)) return state;
+  if (!moving || from === before || (before !== null && !state.tabs.some(tab => tab.id === before))) return state;
   const tabs = state.tabs.filter(tab => tab.id !== from);
-  tabs.splice(tabs.findIndex(tab => tab.id === before), 0, moving);
+  tabs.splice(before === null ? tabs.length : tabs.findIndex(tab => tab.id === before), 0, moving);
   return { ...state, tabs };
 }
 

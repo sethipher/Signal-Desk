@@ -5,14 +5,14 @@ import { PriceChart } from "./PriceChart";
 import { Studies } from "./Studies";
 import { Sidebar } from "./components/sidebar.js";
 import { TopBar } from "./components/topbar";
-import { DetachedWorkspaceBar, WorkspaceTabs } from "./components/workspace-tabs";
+import { WorkspaceTabs } from "./components/workspace-tabs";
 import { ChartLinkMenu } from "./components/chart-link-menu";
 import { useMarket } from "./useMarket";
 import { drawingKey, emptyDrawings, formatPrice, storageKey } from "./model";
 import type { Anchor, Bar, Drawing, Interval, Layout, Pane, Source, StrategyResult, StudyTab, Tool, Workspace } from "./model";
 import { addWorkspaceTab, closeWorkspaceTab, dockedWorkspaceTabs, moveWorkspaceTab, originalWorkspace, readWorkspaceTabs, renameWorkspaceTab, workspaceKey, workspaceTabsKey } from "./workspaces";
 import type { WorkspaceTabs as Tabs } from "./workspaces";
-import type { DesktopWindows } from "./desktop-workspaces";
+import type { DesktopWindows, TabDrop } from "./desktop-workspaces";
 import { updateChart } from "./chart-links";
 import type { ChartLinkSignal, DateRange } from "./chart-links";
 import { useChartLinks } from "./useChartLinks";
@@ -274,13 +274,13 @@ function App() {
 			const next = update(previous);
 			if (next === previous) return;
 			if (!setStored(workspaceTabsKey, next)) {
-				setError("Workspace tabs could not be saved.");
+				setError("Could not save tabs.");
 				return;
 			}
 			for (const tab of previous.tabs) {
 				if (!next.tabs.some(remaining => remaining.id === tab.id)) removeStored(workspaceKey(tab.id));
 			}
-		}).catch(() => setError("Workspace tabs could not be saved."));
+		}).catch(() => setError("Could not save tabs."));
 	}, []);
 
 	useEffect(() => {
@@ -300,38 +300,38 @@ function App() {
 		return () => { active = false; stop(); };
 	}, [desktop, detachedId, record]);
 
-	function runDesktop(action: () => Promise<boolean>, message: string, ignoreRejected = false) {
-		void serializeWorkspaceEdits(() => {}).then(action)
-			.then(done => { if (!done && !ignoreRejected) setError(message); }).catch(() => setError(message));
+	function dropTab(id: string, gesture: TabDrop) {
+		if (!desktop) return;
+		void serializeWorkspaceEdits(() => {}).then(() => desktop.dropTab(id, gesture))
+			.catch(() => setError("Could not move the tab."));
 	}
+	const renameTab = (id: string, name: string) => record(previous => renameWorkspaceTab(previous, id, name));
 	if (detachedId && desktop) {
 		const tab = state.tabs.find(item => item.id === detachedId);
 		return <>
-			<DetachedWorkspaceBar tab={tab ?? { id: detachedId, name: "Workspace" }} onDock={atCursor =>
-				runDesktop(() => desktop.dock(detachedId, atCursor), "The workspace could not be docked.", atCursor)} />
+			<WorkspaceTabs state={{ tabs: [tab ?? { id: detachedId, name: "Chart" }], active: detachedId }}
+				onSelect={() => {}} onRename={renameTab} onDropTab={dropTab} />
 			{error && <p className="workspace-notice" role="status">{error}</p>}
-			{tab ? <div className="workspace-content"><WorkspaceView key={tab.id} id={tab.id} /></div>
-				: <p className="empty-workspace" role="status">This workspace is missing from local storage.</p>}
+			{tab ? <div className="workspace-content" id="workspace-content" role="tabpanel" aria-labelledby={`tab-${tab.id}`}>
+				<WorkspaceView key={tab.id} id={tab.id} />
+			</div> : <p className="empty-workspace" role="status">This tab could not be restored.</p>}
 		</>;
 	}
-	if (desktop && !windows) return <p className="empty-workspace" role="status">{error || "Loading workspaces…"}</p>;
+	if (desktop && !windows) return <p className="empty-workspace" role="status">{error || "Loading tabs…"}</p>;
 	const detached = windows?.detached ?? [];
 	const visible = dockedWorkspaceTabs(state, detached);
 	return <>
-		<WorkspaceTabs state={visible} detached={state.tabs.filter(tab => detached.includes(tab.id))}
-			canClose={state.tabs.length > 1}
+		<WorkspaceTabs state={visible}
 			onSelect={id => record(previous => ({ ...previous, active: id }))}
 			onAdd={() => record(previous => addWorkspaceTab(previous, crypto.randomUUID()))}
-			onRename={(id, name) => record(previous => renameWorkspaceTab(previous, id, name))}
-			onClose={id => record(previous => closeWorkspaceTab(previous, id))}
+			onRename={renameTab}
+			onClose={state.tabs.length > 1 ? id => record(previous => closeWorkspaceTab(previous, id)) : undefined}
 			onReorder={(from, before) => record(previous => moveWorkspaceTab(previous, from, before))}
-			onDetach={desktop ? (id, atCursor) => runDesktop(() => desktop.detach(id, atCursor), "The workspace could not be opened in a new window.", atCursor) : undefined}
-			onDock={desktop ? id => runDesktop(() => desktop.dock(id, false), "The workspace could not be docked.") : undefined}
-			onFocus={id => { if (desktop) runDesktop(() => desktop.focus(id), "The workspace window could not be focused."); }} />
+			onDropTab={desktop ? dropTab : undefined} />
 		{error && <p className="workspace-notice" role="status">{error}</p>}
 		{visible.active ? <div className="workspace-content" id="workspace-content" role="tabpanel" aria-labelledby={`tab-${visible.active}`}>
 			<WorkspaceView key={visible.active} id={visible.active} />
-		</div> : <p className="empty-workspace">All workspaces are open in separate windows.</p>}
+		</div> : <p className="empty-workspace">All tabs are open in other windows.</p>}
 	</>;
 }
 

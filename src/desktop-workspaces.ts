@@ -1,12 +1,19 @@
 export const desktopChannels = {
   get: "workspaces:get-windows",
-  detach: "workspaces:detach",
-  dock: "workspaces:dock",
-  focus: "workspaces:focus",
+  dropTab: "workspaces:drop-tab",
   changed: "workspaces:windows-changed"
 } as const;
 
-export const workspaceDragType = "application/x-signal-desk-workspace";
+export const tabStripHeight = 38;
+
+export interface TabDragPoint { x: number; y: number }
+export interface TabDrop { start: TabDragPoint; end: TabDragPoint }
+
+export function isTabDragPoint(value: unknown): value is TabDragPoint {
+  if (!value || typeof value !== "object") return false;
+  const { x, y } = value as TabDragPoint;
+  return Number.isFinite(x) && Number.isFinite(y) && Math.abs(x) <= 100000 && Math.abs(y) <= 100000;
+}
 
 export interface DesktopWindows {
   detached: string[];
@@ -15,9 +22,7 @@ export interface DesktopWindows {
 
 export interface DesktopWorkspaces {
   getWindows(): Promise<DesktopWindows>;
-  detach(id: string, atCursor: boolean): Promise<boolean>;
-  dock(id: string, atCursor: boolean): Promise<boolean>;
-  focus(id: string): Promise<boolean>;
+  dropTab(id: string, gesture: TabDrop): Promise<boolean>;
   onChange(listener: (windows: DesktopWindows) => void): () => void;
 }
 

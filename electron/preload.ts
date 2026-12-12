@@ -4,9 +4,7 @@ import type { DesktopWindows, DesktopWorkspaces } from "../src/desktop-workspace
 
 const workspaces: DesktopWorkspaces = {
   getWindows: () => ipcRenderer.invoke(desktopChannels.get),
-  detach: (id, atCursor) => ipcRenderer.invoke(desktopChannels.detach, id, atCursor),
-  dock: (id, atCursor) => ipcRenderer.invoke(desktopChannels.dock, id, atCursor),
-  focus: id => ipcRenderer.invoke(desktopChannels.focus, id),
+  dropTab: (id, gesture) => ipcRenderer.invoke(desktopChannels.dropTab, id, gesture),
   onChange(listener) {
     const handle = (_event: Electron.IpcRendererEvent, state: DesktopWindows) => listener(state);
     ipcRenderer.on(desktopChannels.changed, handle);
