@@ -3,31 +3,20 @@ import { createRoot } from "react-dom/client";
 import engine from "../engine.js";
 import { PriceChart } from "./PriceChart";
 import { Studies } from "./Studies";
-import { Sidebar } from "./components/sidebar.js";
-import { TopBar } from "./components/topbar";
-import { WorkspaceTabs } from "./components/workspace-tabs";
-import { ChartLinkMenu } from "./components/chart-link-menu";
+import { Sidebar } from "./components/SideBar";
+import { TopBar } from "./components/TopBar";
 import { useMarket } from "./useMarket";
-import { drawingKey, emptyDrawings, formatPrice, storageKey } from "./model";
-import type { Anchor, Bar, Drawing, Interval, Layout, Pane, Source, StrategyResult, StudyTab, Tool, Workspace } from "./model";
-import { addWorkspaceTab, closeWorkspaceTab, dockedWorkspaceTabs, moveWorkspaceTab, originalWorkspace, readWorkspaceTabs, renameWorkspaceTab, workspaceKey, workspaceTabsKey } from "./workspaces";
-import type { WorkspaceTabs as Tabs } from "./workspaces";
-import type { DesktopWindows, TabDrop } from "./desktop-workspaces";
-import { updateChart } from "./chart-links";
-import type { ChartLinkSignal, DateRange } from "./chart-links";
-import { useChartLinks } from "./useChartLinks";
-import { editWorkspace, getStored, removeStored, serializeWorkspaceEdits, setStored, useStored, workspaceSnapshot } from "./workspace-storage";
+import { drawingKey, emptyDrawings, formatPrice, loadWorkspace, storageKey, supportsSecondInterval } from "./model";
+import type { Anchor, Bar, Drawing, Interval, Layout, Pane, Source, StrategyResult, StudyTab, Tool } from "./model";
 
 const priceDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 const secondPriceDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "medium", timeZone: "UTC" });
 const quantity = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 
-function ChartPane({ pane, index, active, activate, onPoint, onDrawingChange, start, drawings, tool, reset, refresh, onTests,
-	linkedTime, linkedRange, onLinkSignal }: {
+function ChartPane({ pane, index, active, activate, onPoint, onDrawingChange, start, drawings, tool, reset, refresh, onTests }: {
 	pane: Pane; index: number; active: boolean; activate(): void; onPoint(anchor: Anchor): void; start?: Anchor;
 	onDrawingChange(drawing: Drawing, replacement?: Drawing): void;
 	drawings: Drawing[]; tool: Tool; reset: number; refresh: number; onTests(index: number, tests: StrategyResult[]): void;
-	linkedTime?: number | null; linkedRange?: DateRange; onLinkSignal(signal: ChartLinkSignal): void;
 }) {
 	const data = useMarket(pane, refresh);
 	const [hover, setHover] = useState<Bar | null>(null);
@@ -48,14 +37,12 @@ function ChartPane({ pane, index, active, activate, onPoint, onDrawingChange, st
 		<PriceChart symbol={pane.symbol} interval={pane.interval} dataset={dataset} bars={data.bars} forming={data.forming} historyReady={data.historyReady}
 			active={active} indicators={pane.indicators} tests={tests} reset={reset} tool={tool} start={start} drawings={drawings}
 			onPoint={onPoint} onHover={setHover} onDrawingChange={onDrawingChange}
-			linkedTime={linkedTime} linkedRange={linkedRange} onLinkSignal={onLinkSignal}
 			loadOlder={data.loadOlder} historyStatus={data.historyStatus} historyError={data.historyError} />
 	</article>;
 }
 
-function WorkspaceView({ id }: { id: string }) {
-	const raw = useStored(workspaceKey(id), id === originalWorkspace ? storageKey : undefined);
-	const state = workspaceSnapshot(id, raw);
+function App() {
+	const [state, setState] = useState(loadWorkspace);
 	const [panel, setPanel] = useState(false);
 	const [tool, setTool] = useState<Tool>("pan");
 	const [draft, setDraft] = useState<{ index: number; start: Anchor }>();
@@ -68,12 +55,14 @@ function WorkspaceView({ id }: { id: string }) {
 	const [importStatus, setImportStatus] = useState("");
 	const dialog = useRef<HTMLDialogElement>(null);
 	const pane = state.panes[state.active];
-	const storageError = () => setNotice("Workspace changes could not be saved.");
-	const links = useChartLinks(id, state, storageError);
 	const recordTests = useCallback((index: number, results: StrategyResult[]) => {
 		setTests(current => ({ ...current, [index]: results }));
 	}, []);
 
+	useEffect(() => {
+		try { localStorage.setItem(storageKey, JSON.stringify(state)); }
+		catch { setNotice("Browser storage unavailable or full."); }
+	}, [state]);
 	useEffect(() => {
 		const key = (event: KeyboardEvent) => {
 			if (dialog.current?.open) return;
@@ -91,13 +80,15 @@ function WorkspaceView({ id }: { id: string }) {
 		};
 	}, []);
 
-	function setState(edit: (previous: Workspace) => Workspace) {
-		void serializeWorkspaceEdits(() => {
-			if (!editWorkspace(id, edit)) storageError();
-		}).catch(storageError);
-	}
 	function updatePane(index: number, patch: Partial<Pane>) {
-		setState(previous => ({ ...previous, panes: previous.panes.map((item, i) => i === index ? updateChart(item, patch) : item) }));
+		setState(previous => ({
+			...previous, panes: previous.panes.map((item, i) => {
+				if (i !== index) return item;
+				const next = { ...item, ...patch };
+				if (next.interval === "1s" && next.source === "market" && !supportsSecondInterval(next.symbol, next.source)) next.interval = "1m";
+				return next;
+			})
+		}));
 	}
 	function activate(index: number) {
 		if (index === state.active) return;
@@ -117,11 +108,11 @@ function WorkspaceView({ id }: { id: string }) {
 		}
 		setDraft(undefined);
 		setSymbolError("");
-		links.changeChart(state.active, { symbol });
+		updatePane(state.active, { symbol, source: pane.source === "csv" && symbol !== pane.symbol ? "demo" : pane.source });
 	}
 	function chooseInterval(interval: Interval) {
 		setDraft(undefined);
-		links.changeChart(state.active, { interval });
+		updatePane(state.active, { interval });
 	}
 	function chooseSource(source: Source) {
 		setDraft(undefined);
@@ -180,19 +171,11 @@ function WorkspaceView({ id }: { id: string }) {
 			setImportStatus(`Imported ${bars.length.toLocaleString()} candles into ${pane.symbol}.`);
 		} catch (error) { setImportStatus(error instanceof Error ? error.message : "Could not read CSV."); }
 	}
-	async function toggleFullScreen() {
-		try {
-			if (document.fullscreenElement) await document.exitFullscreen();
-			else await document.documentElement.requestFullscreen();
-		} catch { setNotice("This browser could not enter full screen."); }
-	}
 	return <>
 		<TopBar
 			pane={pane}
 			active={state.active}
 			layout={state.layout}
-			linkMenu={<ChartLinkMenu group={links.group} settings={links.channels}
-				onGroup={links.chooseGroup} onChannel={links.chooseChannel} />}
 			studyTab={state.tab}
 			studyPanelOpen={panel}
 			onSymbol={chooseSymbol}
@@ -226,8 +209,6 @@ function WorkspaceView({ id }: { id: string }) {
 							start={draft?.index === index ? draft.start : undefined}
 							drawings={state.drawings[drawingKey(item)] ?? emptyDrawings}
 							tool={tool} reset={resets[index]} refresh={refreshes[index]} onTests={recordTests}
-							linkedTime={links.linkedTime(index)} linkedRange={links.linkedRange(index)}
-							onLinkSignal={signal => links.publish(index, signal)}
 						/>)
 					}
 				</div>
@@ -258,80 +239,6 @@ function WorkspaceView({ id }: { id: string }) {
 			<p><a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">TradingView Lightweight Charts™</a><br />
 				Copyright © 2025 TradingView, Inc.</p>
 		</dialog>
-	</>;
-}
-
-function App() {
-	const rawTabs = useStored(workspaceTabsKey);
-	const state = useMemo(() => readWorkspaceTabs(rawTabs), [rawTabs]);
-	const [error, setError] = useState("");
-	const desktop = window.desktopWorkspaces;
-	const detachedId = desktop ? new URLSearchParams(location.search).get("workspace") : null;
-	const [windows, setWindows] = useState<DesktopWindows>();
-	const record = useCallback((update: (previous: Tabs) => Tabs) => {
-		void serializeWorkspaceEdits(() => {
-			const previous = readWorkspaceTabs(getStored(workspaceTabsKey));
-			const next = update(previous);
-			if (next === previous) return;
-			if (!setStored(workspaceTabsKey, next)) {
-				setError("Could not save tabs.");
-				return;
-			}
-			for (const tab of previous.tabs) {
-				if (!next.tabs.some(remaining => remaining.id === tab.id)) removeStored(workspaceKey(tab.id));
-			}
-		}).catch(() => setError("Could not save tabs."));
-	}, []);
-
-	useEffect(() => {
-		if (!desktop || detachedId) return;
-		let active = true;
-		let updated = false;
-		const stop = desktop.onChange(next => {
-			updated = true;
-			setWindows(next);
-			const docked = next.docked;
-			if (docked) record(previous => previous.tabs.some(tab => tab.id === docked)
-				? { ...previous, active: docked } : previous);
-		});
-		void desktop.getWindows().then(next => {
-			if (active && !updated) setWindows(next);
-		}).catch(() => { if (active) setError("Workspace windows could not be loaded."); });
-		return () => { active = false; stop(); };
-	}, [desktop, detachedId, record]);
-
-	function dropTab(id: string, gesture: TabDrop) {
-		if (!desktop) return;
-		void serializeWorkspaceEdits(() => {}).then(() => desktop.dropTab(id, gesture))
-			.catch(() => setError("Could not move the tab."));
-	}
-	const renameTab = (id: string, name: string) => record(previous => renameWorkspaceTab(previous, id, name));
-	if (detachedId && desktop) {
-		const tab = state.tabs.find(item => item.id === detachedId);
-		return <>
-			<WorkspaceTabs state={{ tabs: [tab ?? { id: detachedId, name: "Chart" }], active: detachedId }}
-				onSelect={() => {}} onRename={renameTab} onDropTab={dropTab} />
-			{error && <p className="workspace-notice" role="status">{error}</p>}
-			{tab ? <div className="workspace-content" id="workspace-content" role="tabpanel" aria-labelledby={`tab-${tab.id}`}>
-				<WorkspaceView key={tab.id} id={tab.id} />
-			</div> : <p className="empty-workspace" role="status">This tab could not be restored.</p>}
-		</>;
-	}
-	if (desktop && !windows) return <p className="empty-workspace" role="status">{error || "Loading tabs…"}</p>;
-	const detached = windows?.detached ?? [];
-	const visible = dockedWorkspaceTabs(state, detached);
-	return <>
-		<WorkspaceTabs state={visible}
-			onSelect={id => record(previous => ({ ...previous, active: id }))}
-			onAdd={() => record(previous => addWorkspaceTab(previous, crypto.randomUUID()))}
-			onRename={renameTab}
-			onClose={state.tabs.length > 1 ? id => record(previous => closeWorkspaceTab(previous, id)) : undefined}
-			onReorder={(from, before) => record(previous => moveWorkspaceTab(previous, from, before))}
-			onDropTab={desktop ? dropTab : undefined} />
-		{error && <p className="workspace-notice" role="status">{error}</p>}
-		{visible.active ? <div className="workspace-content" id="workspace-content" role="tabpanel" aria-labelledby={`tab-${visible.active}`}>
-			<WorkspaceView key={visible.active} id={visible.active} />
-		</div> : <p className="empty-workspace">All tabs are open in other windows.</p>}
 	</>;
 }
 

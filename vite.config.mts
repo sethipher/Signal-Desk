@@ -4,16 +4,17 @@ import electron from "vite-plugin-electron";
 import rendererPlugin from "vite-plugin-electron-renderer";
 import { defineConfig, loadEnv } from "vite";
 import { createMarketApi } from "./market-api.mjs";
+import path from "node:path"
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 
+const sharedAlias = {
+  '@': path.resolve(__dirname, 'src'),
+  '@shared': path.resolve(__dirname, 'shared'),
+};
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, root, ["APCA_", "SIGNAL_DESK_"]);
-  const service = {
-    host: "127.0.0.1",
-    port: Number(env.SIGNAL_DESK_PORT || 8765),
-    strictPort: true
-  };
   const marketApi = createMarketApi({ key: env.APCA_API_KEY_ID, secret: env.APCA_API_SECRET_KEY });
   return {
     plugins: [
@@ -21,35 +22,27 @@ export default defineConfig(({ mode }) => {
       electron([
         {
           entry: "electron/main.ts",
-          onstart: ({ startup }) => startup(["."]),
           vite: {
+            resolve: { alias: sharedAlias },
             build: {
               outDir: "electron/dist",
-              emptyOutDir: false,
               sourcemap: false,
-              rolldownOptions: {
-                external: ["vite"],
-                output: { entryFileNames: "main.js" },
-              },
             },
           },
         },
         {
-          onstart: ({ reload, startup }) => {
-            if (process.electronApp) reload();
-            else return startup(["."]);
+          entry: "electron/preload.ts",
+          onstart(options) {
+            options.reload();
           },
           vite: {
+            resolve: { alias: sharedAlias },
             build: {
               outDir: "electron/dist",
-              emptyOutDir: false,
-              rolldownOptions: {
-                input: "electron/preload.ts",
-                output: { format: "cjs", codeSplitting: false, entryFileNames: "preload.cjs" }
-              }
+              sourcemap: false
             }
-          }
-        }
+          },
+        },
       ]),
       rendererPlugin(),
       {
@@ -58,7 +51,9 @@ export default defineConfig(({ mode }) => {
         configurePreviewServer(server) { server.middlewares.use(marketApi); }
       }
     ],
-    server: service,
-    preview: service
+    server: {
+      port: 3000,
+      strictPort: true
+    }
   };
 });

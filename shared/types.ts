@@ -1,0 +1,112 @@
+export interface Profile {
+  id: string;
+  name: string;
+  description?: string;
+  createdAt: string;
+  updatedAt: string;
+//   config: TraderConfig;
+  builtin?: boolean;
+}
+
+export interface AppState {
+//   config: TraderConfig;
+  activeProfileId: string | null;
+  customProfiles: Profile[];
+  startMinimized: boolean;
+  startWithWindows: boolean;
+  enableDiscordRpc: boolean;
+  enableDesktopNotifications: boolean;
+  acceptedDisclaimer: boolean;
+  windowBounds: { x: number; y: number; width: number; height: number } | null;
+}
+
+export type BackendStatus =
+  | "stopped"
+  | "starting"
+  | "running"
+  | "restarting"
+  | "crashed";
+
+export interface BackendInfo {
+  status: BackendStatus;
+  pid: number | null;
+  startedAt: string | null;
+  lastError: string | null;
+  pythonOk: boolean;
+  authOk: boolean;
+}
+
+export interface LogEntry {
+  ts: string;
+  level: "DEBUG" | "INFO" | "WARN" | "ERROR" | "CRITICAL";
+  // Python logger name (e.g. "watcher", "trader"); Electron also emits
+  // "main" and "backend" for its own diagnostics.
+  source: string;
+  msg: string;
+}
+
+export interface ActionResult<T = void> {
+  ok: boolean;
+  message?: string;
+  data?: T;
+}
+
+export interface SignalDeskApi {
+  app: {
+    version: () => Promise<string>;
+    openExternal: (url: string) => Promise<void>;
+    showItemInFolder: (filePath: string) => Promise<void>;
+    getUserDataPath: () => Promise<string>;
+    factoryReset: () => Promise<
+      ActionResult<{ deleted: Record<string, number> }>
+    >;
+    onDataReset: (cb: (payload: unknown) => void) => () => void;
+  };
+  state: {
+    get: () => Promise<AppState>;
+    onChange: (cb: (state: AppState) => void) => () => void;
+    setStartMinimized: (v: boolean) => Promise<ActionResult>;
+    setDesktopNotifications: (v: boolean) => Promise<ActionResult>;
+    setStartWithWindows: (v: boolean) => Promise<ActionResult>;
+    setEnableDiscordRpc: (v: boolean) => Promise<ActionResult>;
+    acceptDisclaimer: () => Promise<ActionResult>;
+  };
+  backend: {
+    info: () => Promise<BackendInfo>;
+    start: () => Promise<ActionResult>;
+    stop: () => Promise<ActionResult>;
+    restart: () => Promise<ActionResult>;
+    onInfo: (callback: (info: BackendInfo) => void) => () => void;
+    runOnce: (
+      action:
+        | "syncMarkets"
+        | "pollOrders"
+        | "resolveAll"
+        | "reconcilePositions"
+        | "recomputePnl"
+        | "reconcileFills"
+        | "auditPnl",
+    ) => Promise<ActionResult<{ summary: string }>>;
+  };
+  logs: {
+    tail: (limit?: number) => Promise<LogEntry[]>;
+    onAppend: (cb: (entry: LogEntry) => void) => () => void;
+    clear: () => Promise<ActionResult>;
+    openFolder: () => Promise<void>;
+  };
+  window: {
+    minimize: () => void;
+    maximize: () => void;
+    close: () => void;
+    isMaximized: () => Promise<boolean>;
+    onMaximizeChange: (cb: (max: boolean) => void) => () => void;
+  };
+}  
+
+
+
+declare global {
+  interface Window {
+    signal: SignalDeskApi;
+  }
+}
