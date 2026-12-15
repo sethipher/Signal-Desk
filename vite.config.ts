@@ -9,8 +9,8 @@ import path from "node:path"
 const root = fileURLToPath(new URL(".", import.meta.url));
 
 const sharedAlias = {
-  '@': path.resolve(__dirname, 'src'),
-  '@shared': path.resolve(__dirname, 'shared'),
+  '@': path.resolve(import.meta.dirname, 'src'),
+  '@shared': path.resolve(import.meta.dirname, 'shared'),
 };
 
 export default defineConfig(({ mode }) => {
