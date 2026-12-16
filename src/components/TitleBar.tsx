@@ -40,15 +40,6 @@ export function TitleBar() {
         <div className="hidden items-center gap-2 text-[11px] text-muted lg:flex">
           <span className={cls('h-2 w-2 rounded-full', dot, backend.status === 'running' && 'shadow-[0_0_8px_currentColor]')} />
           <span className="capitalize">{backend.status}</span>
-          {backend.authOk ? (
-            <span className="pill border-win/40 bg-win/10 text-win">
-              auth ok
-            </span>
-          ) : (
-            <span className="pill border-warn/40 bg-warn/10 text-warn">
-              auth needed
-            </span>
-          )}
         </div>
       </div>
 

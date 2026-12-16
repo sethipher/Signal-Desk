@@ -36,7 +36,6 @@ const DEFAULT_BACKEND: BackendInfo = {
   startedAt: null,
   lastError: null,
   pythonOk: false,
-  authOk: false,
 };
 
 function notify(title: string, body: string): void {
@@ -114,7 +113,7 @@ export function AppStateProvider({ children }: { children: ReactNode; }) {
     const refreshers = {
       state: refreshState, backend: refreshBackend,
     };
-  }, [backend.status, backend.authOk]);
+  }, [backend.status]);
 
   const api = useMemo<AppStateApi>(
     () => ({
