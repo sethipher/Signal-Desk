@@ -421,6 +421,10 @@ body {
   padding: 4px 12px 0;
 }
 
+.chart-feedback[data-forecast="ready"] {
+  color: var(--study-2);
+}
+
 .chart-feedback:empty {
   display: none;
 }

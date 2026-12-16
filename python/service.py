@@ -34,18 +34,10 @@ import traceback
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
-
-
-
-
-import threading
 from kronos import forecast, ForecastError
 
 
-# Keep model and library output off the RPC stream.
-protocol = sys.stdout
-sys.stdout = sys.stderr
-forecast_lock = threading.Lock()
+
 
 if __name__ == "__main__":
     sys.modules.setdefault("service", sys.modules[__name__])
@@ -63,12 +55,12 @@ class _StdoutHandler(logging.Handler):
         except Exception:
             msg = record.getMessage()
         source = "backend"
-        if record.name.startswith("trader"):
-            source = "trader"
-        elif record.name.startswith("scanner"):
-            source = "whale" if "whale" in msg.lower()[:20] else "momentum"
-        elif record.name.startswith("discord"):
-            source = "discord"
+        # if record.name.startswith("trader"):
+        #     source = "trader"
+        # elif record.name.startswith("scanner"):
+        #     source = "whale" if "whale" in msg.lower()[:20] else "momentum"
+        # elif record.name.startswith("discord"):
+        #     source = "discord"
         try:
             evt = {
                 "type": "log",
@@ -148,27 +140,25 @@ async def respond_err(req_id: str, msg: str) -> None:
     await _send({"type": "rpc", "id": req_id, "ok": False, "error": msg})
 
 
-async def run_forecast(request_id, params):
-    result = error_message = None
-    try:
-        result = forecast(params)
-    except ForecastError as e:
-        await respond_err(request_id, str(e))
-    except Exception as e:
-        traceback.print_exc()
-        await respond_err(request_id, str(e))
-    finally:
-        forecast_lock.release()
-    await respond_ok(request_id, result)
+
+
+
+
+
+
+
 
 async def _h_ping(_p: dict) -> dict:
     return {"pong": True, "ts": datetime.now(timezone.utc).isoformat()}
 
+async def _h_forecast(_p: dict) -> dict:
+    return await asyncio.to_thread(forecast, _p)
 
 
 
 _HANDLERS = {
-    "ping": _h_ping
+    "ping": _h_ping,
+    "forecast": _h_forecast
 }
 
 

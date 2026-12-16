@@ -5,6 +5,7 @@ import { Studies } from "./Studies";
 import { Sidebar } from "./components/SideBar";
 import { TopBar } from "./components/TopBar";
 import { useMarket } from "./useMarket";
+import { useForecast } from "./useForecast";
 import { drawingKey, emptyDrawings, formatPrice, loadWorkspace, storageKey, supportsSecondInterval } from "./model";
 import type { Anchor, Bar, Drawing, Interval, Layout, Pane, Source, StrategyResult, StudyTab, Tool } from "./model";
 
@@ -20,6 +21,7 @@ function ChartPane({ pane, index, active, activate, onPoint, onDrawingChange, st
 	const data = useMarket(pane, refresh);
 	const [hover, setHover] = useState<Bar | null>(null);
 	const dataset = `${pane.symbol}:${pane.interval}:${pane.source}:${refresh}`;
+	const { current: forecast, disabledReason, run, clear } = useForecast(pane, dataset, data.bars);
 	useEffect(() => setHover(null), [dataset, reset]);
 	const tests = useMemo(() => data.bars.length ? pane.strategies.map(study => engine.backtest(data.bars, study)) : [], [data.bars, pane.strategies]);
 	useEffect(() => onTests(index, tests), [onTests, index, tests]);
@@ -30,13 +32,21 @@ function ChartPane({ pane, index, active, activate, onPoint, onDrawingChange, st
 			<h3>{pane.symbol}</h3>
 			{latest && <strong>{formatPrice(latest.c)}</strong>}
 			<span className="market-state" data-live={data.live}>{data.mode}</span>
+			{active && <button type="button" disabled={Boolean(disabledReason) || forecast?.status === "running"}
+				title={disabledReason} onClick={forecast?.status === "ready" ? clear : run}>
+				{forecast?.status === "ready" ? "Clear forecast" : "Forecast"}
+			</button>}
 		</div>
 		<div className="readout">{bar && <>{(pane.interval === "1s" ? secondPriceDate : priceDate).format(bar.t)} UTC{data.forming?.t === bar.t ? " (forming)" : ""} | O {formatPrice(bar.o)} H {formatPrice(bar.h)} L {formatPrice(bar.l)} C {formatPrice(bar.c)} V {quantity.format(bar.v)}</>}</div>
 		{data.feedback && <div className="chart-feedback" role="status">{data.feedback}</div>}
+		{forecast && <div className="chart-feedback" data-forecast={forecast.status} role="status">
+			{forecast.status === "running" ? "Running Kronos forecast…" : forecast.status === "error" ? forecast.message : "Kronos forecast · 5 bars"}
+		</div>}
 		<PriceChart symbol={pane.symbol} interval={pane.interval} dataset={dataset} bars={data.bars} forming={data.forming} historyReady={data.historyReady}
 			active={active} indicators={pane.indicators} tests={tests} reset={reset} tool={tool} start={start} drawings={drawings}
 			onPoint={onPoint} onHover={setHover} onDrawingChange={onDrawingChange}
-			loadOlder={data.loadOlder} historyStatus={data.historyStatus} historyError={data.historyError} />
+			loadOlder={data.loadOlder} historyStatus={data.historyStatus} historyError={data.historyError}
+			forecast={forecast?.status === "ready" ? forecast.result : undefined} />
 	</article>;
 }
 

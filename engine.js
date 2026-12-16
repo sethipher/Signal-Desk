@@ -167,6 +167,14 @@ const DeskEngine = (() => {
     }
   }
 
+  function isDemoBarTime(symbol, interval, time) {
+    if (symbol.includes("-")) return true;
+    const date = new Date(time);
+    const day = date.getUTCDay();
+    const minute = date.getUTCHours() * 60 + date.getUTCMinutes();
+    return day !== 0 && day !== 6 && (interval === "1D" || (minute >= 14 * 60 + 30 && minute < 21 * 60));
+  }
+
   function demo(symbol, interval, before) {
     const bases = { AAPL: 212, SPY: 578, NVDA: 129, "BTC-USD": 96500, "ETH-USD": 2900, "SOL-USD": 172, "XRP-USD": 1 };
     const base = bases[symbol] ?? 120;
@@ -180,13 +188,7 @@ const DeskEngine = (() => {
     const end = Date.UTC(2026, 10, 25, 16);
     const times = [];
     for (let t = before ? before.t - step : Math.floor(end / step) * step; times.length < 520; t -= step) {
-      const date = new Date(t);
-      if (!symbol.includes("-")) {
-        if (date.getUTCDay() === 0 || date.getUTCDay() === 6) continue;
-        const minute = date.getUTCHours() * 60 + date.getUTCMinutes();
-        if (interval !== "1D" && (minute < 14 * 60 + 30 || minute >= 21 * 60)) continue;
-      }
-      times.push(t);
+      if (isDemoBarTime(symbol, interval, t)) times.push(t);
     }
     if (before) {
       let nextOpen = before.o;
@@ -235,7 +237,7 @@ const DeskEngine = (() => {
     return clean;
   }
 
-  return { intervals, indicators, strategies, fee, series, backtest, demo, normalize, parseCsv };
+  return { intervals, indicators, strategies, fee, series, backtest, demo, isDemoBarTime, normalize, parseCsv };
 })();
 
 export default DeskEngine;

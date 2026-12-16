@@ -10,6 +10,7 @@ import type {
 import engine from "../engine.js";
 import { cssColor, formatPrice, studyToken } from "./model";
 import type { Anchor, Bar, Drawing, Interval, StrategyResult, Study, Tool } from "./model";
+import type { ForecastResult } from "../shared/types";
 
 type CandleSeries = ISeriesApi<"Candlestick">;
 type Subplot = { series: ISeriesApi<"Line"> | ISeriesApi<"Histogram">; study: Study; line: number };
@@ -161,9 +162,11 @@ interface Props {
   active: boolean; drawings: Drawing[]; onPoint: (anchor: Anchor) => void; onHover: (bar: Bar | null) => void;
   onDrawingChange: (drawing: Drawing, replacement?: Drawing) => void;
   loadOlder?: () => void; historyStatus?: string; historyError?: boolean;
+  forecast?: ForecastResult;
 }
 interface ChartInstance {
   chart: IChartApi; candles: CandleSeries; markerLayer: ISeriesMarkersPluginApi<Time>; trends: TrendOverlay;
+  forecast: ISeriesApi<"Line">;
   studies: Subplot[]; sourceBars: Bar[]; displayed: Bar[]; dataset: string; levels: Map<Drawing, IPriceLine>; rangeReady: boolean;
   restoreRange?: { from: number; to: number };
   select: (drawing?: Drawing) => void;
@@ -201,6 +204,10 @@ export function PriceChart(props: Props) {
         ? (latest.current.interval === "1s" ? secondAxisTime : axisTime).format(time * 1000) + " UTC" : String(time) }
     });
     const candles = chart.addSeries(CandlestickSeries, { upColor: up, downColor: down, wickUpColor: up, wickDownColor: down, borderVisible: false });
+    const forecast = chart.addSeries(LineSeries, {
+      color: cssColor("--study-2"), lineStyle: LineStyle.Dashed, lineWidth: 2,
+      priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false
+    });
     const markerLayer = createSeriesMarkers(candles, []);
     const trends = new TrendOverlay(chart, candles, cssColor("--accent"));
     candles.attachPrimitive(trends);
@@ -246,7 +253,7 @@ export function PriceChart(props: Props) {
       trends.requestUpdate?.();
     };
     const state: ChartInstance = {
-      chart, candles, markerLayer, trends, studies: [], sourceBars: [], displayed: [], dataset: "",
+      chart, candles, forecast, markerLayer, trends, studies: [], sourceBars: [], displayed: [], dataset: "",
       levels: new Map(), rangeReady: false, select, cancelDrag
     };
     instance.current = state;
@@ -387,6 +394,29 @@ export function PriceChart(props: Props) {
       }
     }
   }, [props.bars, props.dataset, props.historyReady, props.interval]);
+
+  const anchor = props.bars.at(-1);
+  useEffect(() => {
+    const state = instance.current;
+    if (!state || (!props.forecast && !state.forecast.data().length)) return;
+    const scale = state.chart.timeScale();
+    const range = scale.getVisibleLogicalRange();
+    const forecast = props.forecast;
+    if (forecast && anchor?.t === forecast.anchorTime) {
+      state.forecast.setData([
+        { time: utc(anchor.t), value: anchor.c },
+        ...forecast.points.map(({ t, close }) => ({ time: utc(t), value: close }))
+      ]);
+      // Keep the view where it is when panned back. Reveal the full projection at the live edge.
+      if (range && range.to >= state.displayed.length - 1) {
+        scale.setVisibleLogicalRange({ from: range.from, to: Math.max(range.to, state.displayed.length + forecast.points.length) });
+        return;
+      }
+    } else {
+      state.forecast.setData([]);
+    }
+    if (range) scale.setVisibleLogicalRange(range);
+  }, [props.forecast, anchor?.t, anchor?.c]);
 
   useEffect(() => {
     const state = instance.current;
