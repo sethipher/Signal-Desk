@@ -1,0 +1,76 @@
+from functools import lru_cache
+from math import isfinite
+import traceback
+
+
+FIELDS = {"o": "open", "h": "high", "l": "low", "c": "close", "v": "volume"}
+MODEL = "NeoQuasar/Kronos-small"
+TOKENIZER = "NeoQuasar/Kronos-Tokenizer-base"
+
+
+class ForecastError(ValueError):
+    pass
+
+
+def valid_time(value):
+    # Millisecond timestamps must fit pandas' nanosecond timestamp range.
+    return type(value) is int and 0 < value <= 9_223_372_036_854 and value % 1000 == 0
+
+
+def validate(params):
+    bars = params.get("bars") if isinstance(params, dict) else None
+    future = params.get("futureTimes") if isinstance(params, dict) else None
+    if not isinstance(bars, list) or not 128 <= len(bars) <= 256 or not isinstance(future, list) or len(future) != 5:
+        raise ForecastError("A forecast needs 128 to 256 closed candles and five future timestamps.")
+    times = []
+    rows = []
+    for bar in bars:
+        if not isinstance(bar, dict) or not valid_time(bar.get("t")):
+            raise ForecastError("A candle has an invalid timestamp.")
+        row = {name: bar.get(key) for key, name in FIELDS.items()}
+        if any(type(value) not in (int, float) or not isfinite(value) for value in row.values()): # pyright: ignore[reportArgumentType]
+            raise ForecastError("A candle has invalid OHLCV data.")
+        times.append(bar["t"])
+        rows.append(row)
+    timestamps = times + future
+    if not all(valid_time(t) for t in future) or any(a >= b for a, b in zip(timestamps, timestamps[1:])):
+        raise ForecastError("Candle and forecast timestamps must be in ascending order.")
+    return rows, times, future
+
+
+@lru_cache(maxsize=1)
+def get_predictor():
+    try:
+        from model import Kronos, KronosPredictor, KronosTokenizer
+    except (ImportError, OSError) as error:
+        traceback.print_exc()
+        raise ForecastError("Kronos dependencies are unavailable. Run npm run predev and try again.") from error
+    try:
+        tokenizer = KronosTokenizer.from_pretrained(TOKENIZER)
+        model = Kronos.from_pretrained(MODEL)
+        return KronosPredictor(model.eval(), tokenizer.eval(), max_context=512)
+    except Exception as error:
+        traceback.print_exc()
+        raise ForecastError("Kronos could not load the model. Check the connection to Hugging Face and try again.") from error
+
+
+def forecast(params):
+    rows, history, future = validate(params)
+    predictor = get_predictor()
+    import pandas as pd
+
+    predictions = predictor.predict(
+        df=pd.DataFrame(rows),
+        x_timestamp=pd.Series(pd.to_datetime(history, unit="ms", utc=True)),
+        y_timestamp=pd.Series(pd.to_datetime(future, unit="ms", utc=True)),
+        pred_len=len(future),
+        sample_count=4,
+        verbose=False,
+    )
+    closes = predictions["close"].tolist()
+    if len(closes) != len(future) or not all(isfinite(close) for close in closes):
+        raise ForecastError("Kronos returned an invalid close forecast. Try again.")
+    return {
+        "anchorTime": history[-1],
+        "points": [{"t": timestamp, "close": close} for timestamp, close in zip(future, closes)],
+    }
