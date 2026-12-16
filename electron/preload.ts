@@ -13,6 +13,9 @@ const sub = <T>(channel: string, cb: (val: T) => void): (() => void) => {
 };
 
 const api: SignalDeskApi = {
+    forecast: {
+        run: (request) => ipcRenderer.invoke("forecast:run", request),
+    },
     app: {
         version: () => ipcRenderer.invoke("app:version"),
         openExternal: (url) => ipcRenderer.invoke("app:openExternal", url),
@@ -28,8 +31,6 @@ const api: SignalDeskApi = {
         setDesktopNotifications: (v) => ipcRenderer.invoke("state:setDesktopNotifications", v),
         setStartWithWindows: (v) =>
             ipcRenderer.invoke("state:setStartWithWindows", v),
-        setEnableDiscordRpc: (v) =>
-            ipcRenderer.invoke("state:setEnableDiscordRpc", v),
         acceptDisclaimer: () => ipcRenderer.invoke("state:acceptDisclaimer"),
     },
     backend: {

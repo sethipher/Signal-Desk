@@ -33,7 +33,6 @@ export interface BackendInfo {
   startedAt: string | null;
   lastError: string | null;
   pythonOk: boolean;
-  authOk: boolean;
 }
 
 export interface LogEntry {
@@ -51,7 +50,20 @@ export interface ActionResult<T = void> {
   data?: T;
 }
 
+export interface ForecastRequest {
+  bars: { t: number; o: number; h: number; l: number; c: number; v: number }[];
+  futureTimes: number[];
+}
+
+export interface ForecastResult {
+  anchorTime: number;
+  points: { t: number; close: number }[];
+}
+
 export interface SignalDeskApi {
+  forecast: {
+    run: (request: ForecastRequest) => Promise<ActionResult<ForecastResult>>;
+  };
   app: {
     version: () => Promise<string>;
     openExternal: (url: string) => Promise<void>;
@@ -68,7 +80,6 @@ export interface SignalDeskApi {
     setStartMinimized: (v: boolean) => Promise<ActionResult>;
     setDesktopNotifications: (v: boolean) => Promise<ActionResult>;
     setStartWithWindows: (v: boolean) => Promise<ActionResult>;
-    setEnableDiscordRpc: (v: boolean) => Promise<ActionResult>;
     acceptDisclaimer: () => Promise<ActionResult>;
   };
   backend: {

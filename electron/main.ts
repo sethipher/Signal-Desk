@@ -5,6 +5,7 @@ import { existsSync } from "node:fs";
 import * as store from './system/settings-store';
 import { sleepSync, takeOverOtherInstances } from "./system/fresh-install";
 import { registerIpc } from "./ipc";
+import { pythonBackend } from "./system/python-backend";
 import { setStartWithWindows } from "./system/autostart";
 
 async function appUrl(): Promise<string> {
@@ -234,6 +235,6 @@ app.on('before-quit', () => {
   quitting = true;
   // stopDiscordRpc();
   // destroyTray();
-  // await pythonBackend.stop();
+  void pythonBackend.stop();
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.session.flushStorageData();
 });

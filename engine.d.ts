@@ -8,6 +8,7 @@ declare const engine: {
   series(bars: Bar[], study: Study): Array<Array<number | null>>;
   backtest(bars: Bar[], study: Study): StrategyResult;
   demo(symbol: string, interval: Interval, before?: Bar): Bar[];
+  isDemoBarTime(symbol: string, interval: Interval, time: number): boolean;
   normalize(bars: Bar[]): Bar[];
   parseCsv(text: string): Bar[];
 };

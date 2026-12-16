@@ -68,18 +68,44 @@ class PythonBackend {
       this.setStatus('stopped');
       return;
     }
+    // this.setStatus('stopped');
     try {
       this.send({ type: 'rpc', id: this.id(), method: 'shutdown', params: {} });
     } catch {
     }
-    setTimeout(() => {
-      if (c && !c.killed) {
+    const timer = setTimeout(() => {
+      if (c && !c.killed && c.exitCode === null) {
         try {
-          c.kill('SIGTERM');
-        } catch {
+          c.kill('SIGTERM'); 
+        } catch { 
         }
       }
     }, 1500);
+    timer.unref();
+    c.once('close', () => clearTimeout(timer));
+  }
+
+  async ensureRunning(): Promise<void> {
+    if (this.isRunning()) return;
+    return new Promise((resolve, reject) => {
+      const finish = (error?: Error) => {
+        clearTimeout(timer);
+        unsubscribe();
+        if (error) reject(error);
+        else resolve();
+      };
+      const unsubscribe = this.onStatusChange(info => {
+        if (info.status === 'running') finish();
+        if (info.status === 'crashed' || info.status === 'stopped') {
+          finish(new Error(info.lastError || 'The local Kronos worker stopped.'));
+        }
+      });
+      const timer = setTimeout(() => {
+        finish(new Error('The local Kronos worker did not start. Run npm run predev and retry.'));
+        void this.stop();
+      }, 10_000);
+      void this.start().catch(finish);
+    });
   }
 
   async restart(): Promise<void> {
@@ -95,7 +121,6 @@ class PythonBackend {
       startedAt: this.startedAt,
       lastError: this.lastError,
       pythonOk: this.pythonOk,
-      authOk: this.authOk,
     };
   }
 
@@ -253,8 +278,8 @@ class PythonBackend {
         cwd,
         env: {
           ...process.env,
-          POLY_TRADER_USERDATA: userData,
-          POLY_APP_VERSION: app.getVersion(),
+          SIGNALDESK_USERDATA: userData,
+          SIGNALDESK_APP_VERSION: app.getVersion(),
           PYTHONUNBUFFERED: '1',
           PYTHONIOENCODING: 'utf-8',
         },
@@ -280,12 +305,15 @@ class PythonBackend {
     child.stderr.setEncoding('utf-8');
     child.stdout.on('data', (chunk: string) => this.onStdout(chunk));
     child.stderr.on('data', (chunk: string) => this.onStderr(chunk));
+    child.stdin.on('error', error => {
+      if (this.child === child && !this.requestedStop) this.rejectPending(error.message);
+    });
     child.on('error', (err) => {
       if (this.child !== child) return;
       this.lastError = `child error: ${err.message}`;
       this.pythonOk = false;
     });
-    child.on('exit', (code, signal) => {
+    child.on('close', (code, signal) => {
       if (this.child !== child) return;
       this.child = null;
       this.stopPingWatchdog();
@@ -403,6 +431,8 @@ class PythonBackend {
   private onStderr(chunk: string): void {
     const text = chunk.toString().trim();
     if (text) {
+      if (this.status === 'starting') 
+        this.lastError = text.split(/\r?\n/).at(-1) ?? text;
       const entry: LogEntry = {
         ts: new Date().toISOString(),
         level: 'ERROR',
