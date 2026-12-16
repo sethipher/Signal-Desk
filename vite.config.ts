@@ -23,7 +23,6 @@ export default defineConfig(({ mode }) => {
         {
           entry: "electron/main.ts",
           vite: {
-            resolve: { alias: sharedAlias },
             build: {
               outDir: "electron/dist",
               sourcemap: false,
@@ -36,7 +35,6 @@ export default defineConfig(({ mode }) => {
             options.reload();
           },
           vite: {
-            resolve: { alias: sharedAlias },
             build: {
               outDir: "electron/dist",
               sourcemap: false
@@ -51,9 +49,15 @@ export default defineConfig(({ mode }) => {
         configurePreviewServer(server) { server.middlewares.use(marketApi); }
       }
     ],
+    resolve: {
+      alias: {
+        '@shared': path.resolve(__dirname, 'shared'),
+      },
+    },
     server: {
       port: 3000,
       strictPort: true
-    }
+    },
+    clearScreen: false,
   };
 });
