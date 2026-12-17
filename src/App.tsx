@@ -13,10 +13,32 @@ const priceDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeSt
 const secondPriceDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "medium", timeZone: "UTC" });
 const quantity = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 
-function ChartPane({ pane, index, active, activate, onPoint, onDrawingChange, start, drawings, tool, reset, refresh, onTests }: {
-	pane: Pane; index: number; active: boolean; activate(): void; onPoint(anchor: Anchor): void; start?: Anchor;
+function ChartPane({
+	pane,
+	index,
+	active,
+	activate,
+	onPoint,
+	onDrawingChange,
+	start,
+	drawings,
+	tool,
+	reset,
+	refresh,
+	onTests
+}: {
+	pane: Pane;
+	index: number;
+	active: boolean;
+	activate(): void;
+	onPoint(anchor: Anchor): void;
+	start?: Anchor;
 	onDrawingChange(drawing: Drawing, replacement?: Drawing): void;
-	drawings: Drawing[]; tool: Tool; reset: number; refresh: number; onTests(index: number, tests: StrategyResult[]): void;
+	drawings: Drawing[];
+	tool: Tool;
+	reset: number;
+	refresh: number;
+	onTests(index: number, tests: StrategyResult[]): void;
 }) {
 	const data = useMarket(pane, refresh);
 	const [hover, setHover] = useState<Bar | null>(null);
@@ -27,27 +49,69 @@ function ChartPane({ pane, index, active, activate, onPoint, onDrawingChange, st
 	useEffect(() => onTests(index, tests), [onTests, index, tests]);
 	const latest = data.forming ?? data.bars.at(-1);
 	const bar = hover ?? latest;
-	return <article className={`pane${active ? " active" : ""}`} aria-label={`Chart ${index + 1}`} onPointerDownCapture={activate}>
-		<div className="chart-title">
-			<h3>{pane.symbol}</h3>
-			{latest && <strong>{formatPrice(latest.c)}</strong>}
-			<span className="market-state" data-live={data.live}>{data.mode}</span>
-			{active && <button type="button" disabled={Boolean(disabledReason) || forecast?.status === "running"}
-				title={disabledReason} onClick={forecast?.status === "ready" ? clear : run}>
-				{forecast?.status === "ready" ? "Clear forecast" : "Forecast"}
-			</button>}
-		</div>
-		<div className="readout">{bar && <>{(pane.interval === "1s" ? secondPriceDate : priceDate).format(bar.t)} UTC{data.forming?.t === bar.t ? " (forming)" : ""} | O {formatPrice(bar.o)} H {formatPrice(bar.h)} L {formatPrice(bar.l)} C {formatPrice(bar.c)} V {quantity.format(bar.v)}</>}</div>
-		{data.feedback && <div className="chart-feedback" role="status">{data.feedback}</div>}
-		{forecast && <div className="chart-feedback" data-forecast={forecast.status} role="status">
-			{forecast.status === "running" ? "Running Kronos forecast…" : forecast.status === "error" ? forecast.message : "Kronos forecast · 5 bars"}
-		</div>}
-		<PriceChart symbol={pane.symbol} interval={pane.interval} dataset={dataset} bars={data.bars} forming={data.forming} historyReady={data.historyReady}
-			active={active} indicators={pane.indicators} tests={tests} reset={reset} tool={tool} start={start} drawings={drawings}
-			onPoint={onPoint} onHover={setHover} onDrawingChange={onDrawingChange}
-			loadOlder={data.loadOlder} historyStatus={data.historyStatus} historyError={data.historyError}
-			forecast={forecast?.status === "ready" ? forecast.result : undefined} />
-	</article>;
+	return (
+		<article className={`pane${active ? " active" : ""}`} aria-label={`Chart ${index + 1}`} onPointerDownCapture={activate}>
+			
+			<div className="chart-title">
+				<h3>{pane.symbol}</h3>
+				{latest && <strong>{formatPrice(latest.c)}</strong>}
+				<span className="market-state" data-live={data.live}>{data.mode}</span>
+				{active && <button type="button" disabled={Boolean(disabledReason) || forecast?.status === "running"}
+					title={disabledReason} onClick={forecast?.status === "ready" ? clear : run}>
+					{forecast?.status === "ready" ? "Clear forecast" : "Forecast"}
+				</button>}
+			</div>
+			
+			<div className="readout">
+				{bar &&
+					<>
+						{
+							(pane.interval === "1s" ? secondPriceDate : priceDate).format(bar.t)
+						} UTC{data.forming?.t === bar.t ? " (forming)" : ""} | O {formatPrice(bar.o)} H {formatPrice(bar.h)} L {formatPrice(bar.l)} C {formatPrice(bar.c)} V {quantity.format(bar.v)}
+					</>
+				}
+			</div>
+			
+			{data.feedback &&
+				<div className="chart-feedback" role="status">
+					{data.feedback}
+				</div>
+			}
+
+			{forecast &&
+				<div className="chart-feedback" data-forecast={forecast.status} role="status">
+					{forecast.status === "running"
+						? "Running Kronos forecast…"
+						: forecast.status === "error"
+							? forecast.message
+							: "Kronos forecast · 5 bars"}
+				</div>
+			}
+
+			<PriceChart
+				symbol={pane.symbol}
+				interval={pane.interval}
+				dataset={dataset}
+				bars={data.bars}
+				forming={data.forming}
+				historyReady={data.historyReady}
+				active={active}
+				indicators={pane.indicators}
+				tests={tests}
+				reset={reset}
+				tool={tool}
+				start={start}
+				drawings={drawings}
+				onPoint={onPoint}
+				onHover={setHover}
+				onDrawingChange={onDrawingChange}
+				loadOlder={data.loadOlder}
+				historyStatus={data.historyStatus}
+				historyError={data.historyError}
+				forecast={forecast?.status === "ready" ? forecast.result : undefined}
+			/>
+		</article>
+	);
 }
 
 export default function App() {
@@ -226,27 +290,5 @@ export default function App() {
 				close={() => setPanel(false)} change={studies => updatePane(state.active, { [state.tab]: studies })} />}
 		</main>
 		{(symbolError || notice) && <p className="workspace-notice" role="status">{symbolError || notice}</p>}
-		<dialog ref={dialog} id="data-dialog">
-			<form method="dialog" className="dialog-title">
-				<h2>Market data</h2>
-				<button aria-label="Close">×</button>
-			</form>
-			<p>Coinbase provides live crypto trades and historical candles. Alpaca provides delayed U.S. stock history using keys set on your local server. Demo candles are simulated.</p>
-			<p role="status">{connection}</p>
-			<p>Import OHLCV candles into the active chart. CSV headers:
-				<code>time,open,high,low,close,volume</code>.
-				Use YYYY-MM-DD dates or ISO timestamps.
-			</p>
-			<label className="file-label">
-				Import CSV into active chart
-				<input type="file" accept=".csv,text/csv" onChange={event => {
-					void importCsv(event.target.files?.[0]);
-					event.target.value = "";
-				}} />
-			</label>
-			<p role="status">{importStatus}</p>
-			<p><a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">TradingView Lightweight Charts™</a><br />
-				Copyright © 2025 TradingView, Inc.</p>
-		</dialog>
 	</>;
 }
