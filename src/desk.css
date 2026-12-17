@@ -126,40 +126,10 @@ h3 {
   width: 100%;
 }
 
-.mast {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--rule);
-}
-
-.brand {
-  padding-right: 12px;
-  border-right: 1px solid var(--rule);
-}
-
-.mast h1 {
-  font-size: .875rem;
-}
-
-.source-button {
-  margin-left: auto;
-}
-
-.quick-studies {
-  display: flex;
-  gap: 4px;
-  border-left: 1px solid var(--rule);
-  padding-left: 8px;
-}
 
 .brand,
 .layouts,
 .layouts button,
-.chart-toolbar,
 .timeframes,
 .chart-title,
 .inspector-head,
@@ -378,10 +348,6 @@ body {
   box-shadow: inset 0 2px var(--accent);
 }
 
-.chart-toolbar {
-  flex-wrap: wrap;
-  gap: 4px;
-}
 
 .timeframes {
   gap: 4px;

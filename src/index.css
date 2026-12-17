@@ -1,1 +1,25 @@
-@import "tailwindcss"
+@import "tailwindcss";
+
+@theme {
+    --color-base: #0c0c0c;
+    --color-chart: #171b1c;
+    --color-surface: #1b1f20;
+    --color-raised: #272d2d;
+    --color-rule: #323a38;
+    --color-grid: #272f2e;
+    --color-ink: #f0f0e9;
+    --color-muted: #aeb6b2;
+    --color-accent: #f4c36c;
+    --color-accent-ink: #231b10;
+    --color-accent-wash: #3d3222;
+    --color-up: #5ccbb0;
+    --color-down: #ef8c84;
+    --color-study-1: #73b7ed;
+    --color-study-2: #bba2ee;
+    --color-study-3: #f3c779;
+    --color-study-4: #9ac995;
+    --color-study-5: #ed9ebc;
+    --color-scrim: #0009;
+    --font-body: "Segoe UI", system-ui, sans-serif;
+    --font-numbers: "Cascadia Mono", Consolas, monospace;
+}
