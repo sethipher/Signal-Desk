@@ -7,13 +7,15 @@ import { TopBar } from "./components/TopBar";
 import { useMarket } from "./useMarket";
 import { useForecast } from "./useForecast";
 import { drawingKey, emptyDrawings, formatPrice, loadWorkspace, storageKey, supportsSecondInterval } from "./model";
-import type { Anchor, Bar, Drawing, Interval, Layout, Pane, Source, StrategyResult, StudyTab, Tool } from "./model";
+import type { Anchor, Drawing, Interval, Layout, Pane, Source, StrategyResult, StudyTab, Tool } from "./model";
+import type { Bar } from "@shared/types";
 
 const priceDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 const secondPriceDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "medium", timeZone: "UTC" });
 const quantity = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 
-function ChartPane({
+function ChartPane(
+	{
 	pane,
 	index,
 	active,

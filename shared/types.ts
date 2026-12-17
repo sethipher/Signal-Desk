@@ -50,8 +50,20 @@ export interface ActionResult<T = void> {
   data?: T;
 }
 
+
+//#region forcast
+
+export interface Bar { 
+  t: number; 
+  o: number; 
+  h: number; 
+  l: number; 
+  c: number; 
+  v: number;
+}
+
 export interface ForecastRequest {
-  bars: { t: number; o: number; h: number; l: number; c: number; v: number }[];
+  bars: Bar[];
   futureTimes: number[];
 }
 
@@ -59,6 +71,10 @@ export interface ForecastResult {
   anchorTime: number;
   points: { t: number; close: number }[];
 }
+
+
+//#endregion
+
 
 export interface SignalDeskApi {
   forecast: {
