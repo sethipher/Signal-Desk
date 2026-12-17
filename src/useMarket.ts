@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import engine from "../engine.js";
-import type { Bar, Pane } from "./model";
-
+import type { Pane } from "./model";
+import type { Bar } from "@shared/types";
 interface ChartData {
   bars: Bar[]; forming: Bar | null; mode: string; live: boolean; feedback: string; historyReady: boolean;
   loadOlder?: () => void; historyStatus?: string; historyError?: boolean;

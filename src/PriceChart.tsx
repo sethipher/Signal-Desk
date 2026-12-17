@@ -9,8 +9,9 @@ import type {
 } from "lightweight-charts";
 import engine from "../engine.js";
 import { cssColor, formatPrice, studyToken } from "./model";
-import type { Anchor, Bar, Drawing, Interval, StrategyResult, Study, Tool } from "./model";
-import type { ForecastResult } from "../shared/types";
+import type { Anchor, Drawing, Interval, StrategyResult, Study, Tool } from "./model";
+import type { ForecastResult, Bar } from "@shared/types";
+
 
 type CandleSeries = ISeriesApi<"Candlestick">;
 type Subplot = { series: ISeriesApi<"Line"> | ISeriesApi<"Histogram">; study: Study; line: number };
@@ -157,17 +158,39 @@ function projectIndex(chart: IChartApi, index: number) {
 }
 
 interface Props {
-  symbol: string; interval: Interval; dataset: string; bars: Bar[]; forming: Bar | null; historyReady: boolean;
-  indicators: Study[]; tests: StrategyResult[]; reset: number; tool: Tool; start?: Anchor;
-  active: boolean; drawings: Drawing[]; onPoint: (anchor: Anchor) => void; onHover: (bar: Bar | null) => void;
+  symbol: string; 
+  interval: Interval; 
+  dataset: string; 
+  bars: Bar[]; 
+  forming: Bar | null; 
+  historyReady: boolean;
+  indicators: Study[]; 
+  tests: StrategyResult[]; 
+  reset: number; 
+  tool: Tool; 
+  start?: Anchor;
+  active: boolean; 
+  drawings: Drawing[]; 
+  onPoint: (anchor: Anchor) => void; 
+  onHover: (bar: Bar | null) => void;
   onDrawingChange: (drawing: Drawing, replacement?: Drawing) => void;
-  loadOlder?: () => void; historyStatus?: string; historyError?: boolean;
+  loadOlder?: () => void; 
+  historyStatus?: string; 
+  historyError?: boolean;
   forecast?: ForecastResult;
 }
 interface ChartInstance {
-  chart: IChartApi; candles: CandleSeries; markerLayer: ISeriesMarkersPluginApi<Time>; trends: TrendOverlay;
+  chart: IChartApi; 
+  candles: CandleSeries; 
+  markerLayer: ISeriesMarkersPluginApi<Time>; 
+  trends: TrendOverlay;
   forecast: ISeriesApi<"Line">;
-  studies: Subplot[]; sourceBars: Bar[]; displayed: Bar[]; dataset: string; levels: Map<Drawing, IPriceLine>; rangeReady: boolean;
+  studies: Subplot[]; 
+  sourceBars: Bar[]; 
+  displayed: Bar[]; 
+  dataset: string; 
+  levels: Map<Drawing, IPriceLine>; 
+  rangeReady: boolean;
   restoreRange?: { from: number; to: number };
   select: (drawing?: Drawing) => void;
   cancelDrag: () => void;

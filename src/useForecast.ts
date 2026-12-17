@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import engine from "../engine.js";
-import type { ForecastResult } from "../shared/types";
-import type { Bar, Pane } from "./model";
+import type { Bar, ForecastResult } from "@shared/types";
+import type { Pane } from "./model";
 
 type ForecastState = { key: string } & (
   { status: "running" }
