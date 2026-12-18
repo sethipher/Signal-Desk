@@ -157,6 +157,65 @@ function projectIndex(chart: IChartApi, index: number) {
   return x === null || next === null ? null : x + (next - x) * (index - before);
 }
 
+class ForecastOverlay implements ISeriesPrimitive<Time> {
+  bars: Bar[] = [];
+  requestUpdate?: () => void;
+  private readonly renderer: IPrimitivePaneRenderer;
+  private readonly views;
+
+  constructor(private chart: IChartApi, private color: string) {
+    this.renderer = {
+      draw: target => target.useMediaCoordinateSpace(({ context, mediaSize }) => {
+        if (!this.bars.length) return;
+        const scale = this.chart.timeScale();
+        const x0 = scale.timeToCoordinate(utc(this.bars[0].t));
+        const xLast = scale.timeToCoordinate(utc(this.bars[this.bars.length - 1].t));
+        if (x0 === null && xLast === null) return;
+        const x1 = this.bars.length > 1 ? scale.timeToCoordinate(utc(this.bars[1].t)) : null;
+        const halfBar = x0 !== null && x1 !== null ? Math.abs(x1 - x0) / 2 : scale.options().barSpacing / 2;
+        const left = x0 !== null ? x0 - halfBar : 0;
+        const right = xLast !== null ? xLast + halfBar : mediaSize.width;
+        const drawLeft = Math.max(0, left);
+        const drawRight = Math.min(mediaSize.width, right);
+        if (drawRight <= drawLeft) return;
+
+        context.save();
+        context.fillStyle = this.color + "14";
+        context.fillRect(drawLeft, 0, drawRight - drawLeft, mediaSize.height);
+
+        context.fillStyle = this.color + "80";
+        context.fillRect(drawLeft, 0, drawRight - drawLeft, 2);
+
+        if (left >= 0 && left <= mediaSize.width) {
+          const lineX = Math.round(left) + 0.5;
+          context.strokeStyle = this.color + "66";
+          context.lineWidth = 1;
+          context.setLineDash([4, 4]);
+          context.beginPath();
+          context.moveTo(lineX, 0);
+          context.lineTo(lineX, mediaSize.height);
+          context.stroke();
+          context.setLineDash([]);
+
+          if (drawRight - left >= 56) {
+            context.fillStyle = this.color + "cc";
+            context.font = '600 10px "Cascadia Mono", Consolas, monospace';
+            context.textBaseline = "top";
+            context.fillText("FORECAST", left + 6, 8);
+          }
+        }
+        context.restore();
+      })
+    };
+    this.views = [{ zOrder: () => "bottom" as const, renderer: () => this.renderer }];
+  }
+  paneViews() { return this.views; }
+  attached({ requestUpdate }: Parameters<NonNullable<ISeriesPrimitive<Time>["attached"]>>[0]) {
+    this.requestUpdate = requestUpdate;
+  }
+  detached() { this.requestUpdate = undefined; }
+}
+
 interface Props {
   symbol: string; 
   interval: Interval; 
@@ -178,6 +237,8 @@ interface Props {
   historyStatus?: string; 
   historyError?: boolean;
   forecast?: ForecastResult;
+  forecastVisible?: boolean;
+  showForecastOverlay?: boolean;
 }
 interface ChartInstance {
   chart: IChartApi; 
@@ -185,7 +246,9 @@ interface ChartInstance {
   markerLayer: ISeriesMarkersPluginApi<Time>; 
   trends: TrendOverlay;
   forecast: CandleSeries;
+  forecastOverlay: ForecastOverlay;
   forecastBars: Bar[];
+  forecastVisible: boolean;
   studies: Subplot[]; 
   sourceBars: Bar[]; 
   displayed: Bar[]; 
@@ -213,6 +276,7 @@ export function PriceChart(props: Props) {
     const host = container.current;
     if (!host) return;
     const up = cssColor("--up"), down = cssColor("--down"), grid = cssColor("--grid"), rule = cssColor("--rule");
+    const forecastUp = cssColor("--study-1"), forecastDown = cssColor("--study-5"), forecastAccent = cssColor("--study-2");
     const chart = createChart(host, {
       autoSize: true,
       layout: {
@@ -229,16 +293,18 @@ export function PriceChart(props: Props) {
     });
     const candles = chart.addSeries(CandlestickSeries, { upColor: up, downColor: down, wickUpColor: up, wickDownColor: down, borderVisible: false });
     const forecast = chart.addSeries(CandlestickSeries, {
-      upColor: up + "38",
-      downColor: down + "38",
+      upColor: forecastUp + "38",
+      downColor: forecastDown + "38",
       borderVisible: true,
-      borderUpColor: up,
-      borderDownColor: down,
-      wickUpColor: up + "cc",
-      wickDownColor: down + "cc",
+      borderUpColor: forecastUp,
+      borderDownColor: forecastDown,
+      wickUpColor: forecastUp + "cc",
+      wickDownColor: forecastDown + "cc",
       priceLineVisible: false,
       lastValueVisible: false
     });
+    const forecastOverlay = new ForecastOverlay(chart, forecastAccent);
+    forecast.attachPrimitive(forecastOverlay);
     const markerLayer = createSeriesMarkers(candles, []);
     const trends = new TrendOverlay(chart, candles, cssColor("--accent"));
     candles.attachPrimitive(trends);
@@ -269,7 +335,7 @@ export function PriceChart(props: Props) {
       if (hovered) {
         latest.current.onHover(hovered);
       } else {
-        const forecastBar = event.seriesData.get(forecast) && event.time !== undefined
+        const forecastBar = instance.current?.forecastVisible && event.seriesData.get(forecast) && event.time !== undefined
           ? instance.current?.forecastBars.find(item => utc(item.t) === event.time) ?? null
           : null;
         latest.current.onHover(forecastBar);
@@ -292,7 +358,7 @@ export function PriceChart(props: Props) {
       trends.requestUpdate?.();
     };
     const state: ChartInstance = {
-      chart, candles, forecast, forecastBars: [], markerLayer, trends, studies: [], sourceBars: [], displayed: [], dataset: "",
+      chart, candles, forecast, forecastOverlay, forecastBars: [], forecastVisible: true, markerLayer, trends, studies: [], sourceBars: [], displayed: [], dataset: "",
       levels: new Map(), rangeReady: false, select, cancelDrag
     };
     instance.current = state;
@@ -442,19 +508,37 @@ export function PriceChart(props: Props) {
     const range = scale.getVisibleLogicalRange();
     const forecast = props.forecast;
     if (forecast && anchor?.t === forecast.anchorTime) {
+      const visible = props.forecastVisible !== false;
       state.forecastBars = forecast.bars;
+      state.forecastVisible = visible;
+      state.forecast.applyOptions({ visible });
+      state.forecastOverlay.bars = visible && props.showForecastOverlay !== false ? forecast.bars : [];
       state.forecast.setData(forecast.bars.map(candle));
+      state.forecastOverlay.requestUpdate?.();
       // Keep the view where it is when panned back. Reveal the full projection at the live edge.
-      if (range && range.to >= state.displayed.length - 1) {
+      if (visible && range && range.to >= state.displayed.length - 1) {
         scale.setVisibleLogicalRange({ from: range.from, to: Math.max(range.to, props.bars.length + forecast.bars.length) });
         return;
       }
     } else {
       state.forecastBars = [];
+      state.forecastOverlay.bars = [];
       state.forecast.setData([]);
+      state.forecastOverlay.requestUpdate?.();
     }
     if (range) scale.setVisibleLogicalRange(range);
   }, [props.forecast, anchor?.t]);
+
+  useEffect(() => {
+    const state = instance.current;
+    if (!state) return;
+    const visible = props.forecastVisible !== false;
+    const active = props.forecast && anchor?.t === props.forecast.anchorTime;
+    state.forecastVisible = visible;
+    state.forecast.applyOptions({ visible });
+    state.forecastOverlay.bars = active && visible && props.showForecastOverlay !== false ? props.forecast!.bars : [];
+    state.forecastOverlay.requestUpdate?.();
+  }, [props.forecast, props.forecastVisible, props.showForecastOverlay, anchor?.t]);
 
   useEffect(() => {
     const state = instance.current;

@@ -29,6 +29,12 @@ export interface Anchor { t: number; price: number }
 export type Drawing = { kind: "level"; price: number } | { kind: "trend"; start: Anchor; end: Anchor };
 export type Tool = "pan" | "trend" | "level";
 export type Layout = 1 | 2 | 4;
+export interface ForecastSettings {
+  showOverlay: boolean;
+}
+export const defaultForecastSettings: ForecastSettings = {
+  showOverlay: true
+};
 export interface Workspace {
   version: number; 
   layout: Layout; 
@@ -36,6 +42,7 @@ export interface Workspace {
   tab: StudyTab; 
   panes: Pane[];
   drawings: Record<string, Drawing[]>;
+  forecast: ForecastSettings;
 }
 
 export const storageKey = "signal-desk-v1";
@@ -62,7 +69,8 @@ export function loadWorkspace(): Workspace {
         ...saved, 
         version: 2, 
         active: Math.max(0, Math.min(saved.layout - 1, saved.active || 0)), 
-        drawings: saved.drawings ?? {} 
+        drawings: saved.drawings ?? {},
+        forecast: { ...defaultForecastSettings, ...saved.forecast }
       };
     }
   } catch { }
@@ -80,6 +88,7 @@ export function loadWorkspace(): Workspace {
     active: 0, 
     tab: "indicators", 
     drawings: {},
+    forecast: { ...defaultForecastSettings },
     panes: defaults.map(([symbol, interval, source], index) => ({
       symbol, 
       interval, 

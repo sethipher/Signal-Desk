@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Eye, EyeOff, Settings } from "lucide-react";
 import engine from "../engine.js";
 import { PriceChart } from "./PriceChart";
 import { Studies } from "./Studies";
+import { ForecastSettingsModal } from "./components/ForecastSettingsModal";
 import { Sidebar } from "./components/SideBar";
 import { TopBar } from "./components/TopBar";
 import { useMarket } from "./useMarket";
 import { useForecast } from "./useForecast";
 import { drawingKey, emptyDrawings, formatPrice, loadWorkspace, storageKey, supportsSecondInterval } from "./model";
-import type { Anchor, Drawing, Interval, Layout, Pane, Source, StrategyResult, StudyTab, Tool } from "./model";
+import type { Anchor, Drawing, ForecastSettings, Interval, Layout, Pane, Source, StrategyResult, StudyTab, Tool } from "./model";
 import type { Bar } from "@shared/types";
 
 const priceDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
@@ -27,7 +29,9 @@ function ChartPane(
 	tool,
 	reset,
 	refresh,
-	onTests
+	onTests,
+	showForecastOverlay,
+	onOpenForecastSettings
 }: {
 	pane: Pane;
 	index: number;
@@ -41,12 +45,18 @@ function ChartPane(
 	reset: number;
 	refresh: number;
 	onTests(index: number, tests: StrategyResult[]): void;
+	showForecastOverlay: boolean;
+	onOpenForecastSettings(): void;
 }) {
 	const data = useMarket(pane, refresh);
 	const [hover, setHover] = useState<Bar | null>(null);
+	const [forecastVisible, setForecastVisible] = useState(true);
 	const dataset = `${pane.symbol}:${pane.interval}:${pane.source}:${refresh}`;
 	const { current: forecast, disabledReason, run, clear } = useForecast(pane, dataset, data.bars);
 	useEffect(() => setHover(null), [dataset, reset]);
+	useEffect(() => {
+		if (!forecast) setForecastVisible(true);
+	}, [forecast]);
 	const tests = useMemo(() => data.bars.length ? pane.strategies.map(study => engine.backtest(data.bars, study)) : [], [data.bars, pane.strategies]);
 	useEffect(() => onTests(index, tests), [onTests, index, tests]);
 	const latest = data.forming ?? data.bars.at(-1);
@@ -55,7 +65,7 @@ function ChartPane(
 		? ""
 		: data.forming?.t === bar.t
 			? " (forming)"
-			: forecast?.status === "ready" && forecast.result.bars.some(item => item.t === bar.t)
+			: forecast?.status === "ready" && forecastVisible && forecast.result.bars.some(item => item.t === bar.t)
 				? " (forecast)"
 				: "";
 	return (
@@ -66,7 +76,7 @@ function ChartPane(
 				{latest && <strong>{formatPrice(latest.c)}</strong>}
 				<span className="market-state" data-live={data.live}>{data.mode}</span>
 				{active && <button type="button" disabled={Boolean(disabledReason) || forecast?.status === "running"}
-					title={disabledReason} onClick={forecast?.status === "ready" ? clear : run}>
+					title={disabledReason} onClick={forecast?.status === "ready" ? () => { clear(); setForecastVisible(true); } : () => { setForecastVisible(true); void run(); }}>
 					{forecast?.status === "ready" ? "Clear forecast" : "Forecast"}
 				</button>}
 			</div>
@@ -87,15 +97,40 @@ function ChartPane(
 				</div>
 			}
 
-			{forecast &&
-				<div className="chart-feedback" data-forecast={forecast.status} role="status">
-					{forecast.status === "running"
-						? "Running Kronos forecast…"
-						: forecast.status === "error"
-							? forecast.message
-							: "Kronos forecast · 5 bars"}
-				</div>
-			}
+			{forecast && (
+				forecast.status === "ready" ? (
+					<div className="chart-feedback" data-forecast={forecast.status} data-forecast-hidden={!forecastVisible} role="status">
+						<div className="forecast-toolbar">
+							<span>Kronos forecast · 5 bars</span>
+							<div className="forecast-toolbar-actions">
+								<button
+									type="button"
+									className="forecast-icon-btn"
+									aria-label="Kronos forecast settings"
+									title="Forecast settings"
+									onClick={onOpenForecastSettings}
+								>
+									<Settings size={14} aria-hidden="true" />
+								</button>
+								<button
+									type="button"
+									className="forecast-icon-btn forecast-eye-btn"
+									aria-label={forecastVisible ? "Hide forecast" : "Show forecast"}
+									title={forecastVisible ? "Hide forecast" : "Show forecast"}
+									aria-pressed={!forecastVisible}
+									onClick={() => setForecastVisible(current => !current)}
+								>
+									{forecastVisible ? <Eye size={14} aria-hidden="true" /> : <EyeOff size={14} aria-hidden="true" />}
+								</button>
+							</div>
+						</div>
+					</div>
+				) : (
+					<div className="chart-feedback" data-forecast={forecast.status} role="status">
+						{forecast.status === "running" ? "Running Kronos forecast…" : forecast.message}
+					</div>
+				)
+			)}
 
 			<PriceChart
 				symbol={pane.symbol}
@@ -118,6 +153,8 @@ function ChartPane(
 				historyStatus={data.historyStatus}
 				historyError={data.historyError}
 				forecast={forecast?.status === "ready" ? forecast.result : undefined}
+				forecastVisible={forecastVisible}
+				showForecastOverlay={showForecastOverlay}
 			/>
 		</article>
 	);
@@ -126,6 +163,7 @@ function ChartPane(
 export default function App() {
 	const [state, setState] = useState(loadWorkspace);
 	const [panel, setPanel] = useState(false);
+	const [forecastSettingsOpen, setForecastSettingsOpen] = useState(false);
 	const [tool, setTool] = useState<Tool>("pan");
 	const [draft, setDraft] = useState<{ index: number; start: Anchor }>();
 	const [resets, setResets] = useState([0, 0, 0, 0]);
@@ -147,7 +185,7 @@ export default function App() {
 	}, [state]);
 	useEffect(() => {
 		const key = (event: KeyboardEvent) => {
-			if (dialog.current?.open) return;
+			if (dialog.current?.open || forecastSettingsOpen) return;
 			if (event.ctrlKey && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "j") {
 				event.preventDefault();
 				if (!event.repeat) { setDraft(undefined); setTool("level"); }
@@ -160,7 +198,7 @@ export default function App() {
 		return () => {
 			document.removeEventListener("keydown", key, true);
 		};
-	}, []);
+	}, [forecastSettingsOpen]);
 
 	function updatePane(index: number, patch: Partial<Pane>) {
 		setState(previous => ({
@@ -291,6 +329,8 @@ export default function App() {
 							start={draft?.index === index ? draft.start : undefined}
 							drawings={state.drawings[drawingKey(item)] ?? emptyDrawings}
 							tool={tool} reset={resets[index]} refresh={refreshes[index]} onTests={recordTests}
+							showForecastOverlay={state.forecast.showOverlay}
+							onOpenForecastSettings={() => setForecastSettingsOpen(true)}
 						/>)
 					}
 				</div>
@@ -299,5 +339,11 @@ export default function App() {
 				close={() => setPanel(false)} change={studies => updatePane(state.active, { [state.tab]: studies })} />}
 		</main>
 		{(symbolError || notice) && <p className="workspace-notice" role="status">{symbolError || notice}</p>}
+		<ForecastSettingsModal
+			open={forecastSettingsOpen}
+			settings={state.forecast}
+			onApply={(forecast: ForecastSettings) => setState(previous => ({ ...previous, forecast }))}
+			onClose={() => setForecastSettingsOpen(false)}
+		/>
 	</>;
 }
