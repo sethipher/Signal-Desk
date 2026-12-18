@@ -51,6 +51,13 @@ function ChartPane(
 	useEffect(() => onTests(index, tests), [onTests, index, tests]);
 	const latest = data.forming ?? data.bars.at(-1);
 	const bar = hover ?? latest;
+	const barTag = !bar
+		? ""
+		: data.forming?.t === bar.t
+			? " (forming)"
+			: forecast?.status === "ready" && forecast.result.bars.some(item => item.t === bar.t)
+				? " (forecast)"
+				: "";
 	return (
 		<article className={`pane${active ? " active" : ""}`} aria-label={`Chart ${index + 1}`} onPointerDownCapture={activate}>
 			
@@ -69,7 +76,7 @@ function ChartPane(
 					<>
 						{
 							(pane.interval === "1s" ? secondPriceDate : priceDate).format(bar.t)
-						} UTC{data.forming?.t === bar.t ? " (forming)" : ""} | O {formatPrice(bar.o)} H {formatPrice(bar.h)} L {formatPrice(bar.l)} C {formatPrice(bar.c)} V {quantity.format(bar.v)}
+						} UTC{barTag} | O {formatPrice(bar.o)} H {formatPrice(bar.h)} L {formatPrice(bar.l)} C {formatPrice(bar.c)} V {quantity.format(bar.v)}
 					</>
 				}
 			</div>

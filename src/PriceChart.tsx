@@ -184,7 +184,8 @@ interface ChartInstance {
   candles: CandleSeries; 
   markerLayer: ISeriesMarkersPluginApi<Time>; 
   trends: TrendOverlay;
-  forecast: ISeriesApi<"Line">;
+  forecast: CandleSeries;
+  forecastBars: Bar[];
   studies: Subplot[]; 
   sourceBars: Bar[]; 
   displayed: Bar[]; 
@@ -227,9 +228,16 @@ export function PriceChart(props: Props) {
         ? (latest.current.interval === "1s" ? secondAxisTime : axisTime).format(time * 1000) + " UTC" : String(time) }
     });
     const candles = chart.addSeries(CandlestickSeries, { upColor: up, downColor: down, wickUpColor: up, wickDownColor: down, borderVisible: false });
-    const forecast = chart.addSeries(LineSeries, {
-      color: cssColor("--study-2"), lineStyle: LineStyle.Dashed, lineWidth: 2,
-      priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false
+    const forecast = chart.addSeries(CandlestickSeries, {
+      upColor: up + "38",
+      downColor: down + "38",
+      borderVisible: true,
+      borderUpColor: up,
+      borderDownColor: down,
+      wickUpColor: up + "cc",
+      wickDownColor: down + "cc",
+      priceLineVisible: false,
+      lastValueVisible: false
     });
     const markerLayer = createSeriesMarkers(candles, []);
     const trends = new TrendOverlay(chart, candles, cssColor("--accent"));
@@ -257,7 +265,15 @@ export function PriceChart(props: Props) {
       const bar = event.seriesData.get(candles);
       const data = instance.current?.displayed;
       const i = event.logical;
-      latest.current.onHover(bar && i !== undefined && data ? data[i] ?? null : null);
+      const hovered = bar && i !== undefined && data ? data[i] ?? null : null;
+      if (hovered) {
+        latest.current.onHover(hovered);
+      } else {
+        const forecastBar = event.seriesData.get(forecast) && event.time !== undefined
+          ? instance.current?.forecastBars.find(item => utc(item.t) === event.time) ?? null
+          : null;
+        latest.current.onHover(forecastBar);
+      }
       if (latest.current.start) {
         const end = event.point && event.paneIndex === 0 ? point(event.point.x, event.point.y) : undefined;
         trends.draft = { start: latest.current.start, end };
@@ -276,7 +292,7 @@ export function PriceChart(props: Props) {
       trends.requestUpdate?.();
     };
     const state: ChartInstance = {
-      chart, candles, forecast, markerLayer, trends, studies: [], sourceBars: [], displayed: [], dataset: "",
+      chart, candles, forecast, forecastBars: [], markerLayer, trends, studies: [], sourceBars: [], displayed: [], dataset: "",
       levels: new Map(), rangeReady: false, select, cancelDrag
     };
     instance.current = state;
@@ -421,25 +437,24 @@ export function PriceChart(props: Props) {
   const anchor = props.bars.at(-1);
   useEffect(() => {
     const state = instance.current;
-    if (!state || (!props.forecast && !state.forecast.data().length)) return;
+    if (!state || (!props.forecast && !state.forecastBars.length)) return;
     const scale = state.chart.timeScale();
     const range = scale.getVisibleLogicalRange();
     const forecast = props.forecast;
     if (forecast && anchor?.t === forecast.anchorTime) {
-      state.forecast.setData([
-        { time: utc(anchor.t), value: anchor.c },
-        ...forecast.points.map(({ t, close }) => ({ time: utc(t), value: close }))
-      ]);
+      state.forecastBars = forecast.bars;
+      state.forecast.setData(forecast.bars.map(candle));
       // Keep the view where it is when panned back. Reveal the full projection at the live edge.
       if (range && range.to >= state.displayed.length - 1) {
-        scale.setVisibleLogicalRange({ from: range.from, to: Math.max(range.to, state.displayed.length + forecast.points.length) });
+        scale.setVisibleLogicalRange({ from: range.from, to: Math.max(range.to, props.bars.length + forecast.bars.length) });
         return;
       }
     } else {
+      state.forecastBars = [];
       state.forecast.setData([]);
     }
     if (range) scale.setVisibleLogicalRange(range);
-  }, [props.forecast, anchor?.t, anchor?.c]);
+  }, [props.forecast, anchor?.t]);
 
   useEffect(() => {
     const state = instance.current;

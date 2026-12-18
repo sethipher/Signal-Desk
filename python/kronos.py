@@ -54,6 +54,30 @@ def get_predictor():
         raise ForecastError("Kronos could not load the model. Check the connection to Hugging Face and try again.") from error
 
 
+def build_bars(predictions, future):
+    if len(predictions) != len(future):
+        raise ForecastError("Kronos returned an unexpected forecast length. Try again.")
+    bars = []
+    for timestamp, row in zip(future, predictions.to_dict("records")):
+        raw = [row.get(col) for col in ("open", "high", "low", "close", "volume")]
+        try:
+            values = [float(value) for value in raw]
+        except (TypeError, ValueError) as error:
+            raise ForecastError("Kronos returned an invalid candlestick forecast. Try again.") from error
+        if not all(isfinite(value) for value in values):
+            raise ForecastError("Kronos returned an invalid candlestick forecast. Try again.")
+        open_p, high_p, low_p, close_p, volume = values
+        bars.append({
+            "t": timestamp,
+            "o": open_p,
+            "h": max(open_p, high_p, low_p, close_p),
+            "l": min(open_p, high_p, low_p, close_p),
+            "c": close_p,
+            "v": max(0.0, volume),
+        })
+    return bars
+
+
 def forecast(params):
     rows, history, future = validate(params)
     predictor = get_predictor()
@@ -67,10 +91,7 @@ def forecast(params):
         sample_count=4,
         verbose=False,
     )
-    closes = predictions["close"].tolist()
-    if len(closes) != len(future) or not all(isfinite(close) for close in closes):
-        raise ForecastError("Kronos returned an invalid close forecast. Try again.")
     return {
         "anchorTime": history[-1],
-        "points": [{"t": timestamp, "close": close} for timestamp, close in zip(future, closes)],
+        "bars": build_bars(predictions, future),
     }

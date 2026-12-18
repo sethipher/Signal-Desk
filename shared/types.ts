@@ -69,7 +69,7 @@ export interface ForecastRequest {
 
 export interface ForecastResult {
   anchorTime: number;
-  points: { t: number; close: number }[];
+  bars: Bar[];
 }
 
 
