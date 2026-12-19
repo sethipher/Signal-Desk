@@ -7,7 +7,8 @@ export type Parameter = [string, number, number, number, number?] | [string, str
 export interface StudyDefinition { name: string; params: Parameter[]; label?: string }
 export interface Study { 
   kind: string; 
-  params: Array<string | number> 
+  params: Array<string | number>;
+  hidden?: boolean;
 }
 export interface StrategyResult {
   marks: Array<{ i: number; side: number }>;

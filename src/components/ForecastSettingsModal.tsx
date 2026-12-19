@@ -34,7 +34,7 @@ export function ForecastSettingsModal({ open, settings, onApply, onClose }: Prop
   return (
     <dialog
       ref={dialogRef}
-      className="forecast-modal"
+      className="fixed inset-0 m-auto w-[min(560px,calc(100vw-32px))] h-[min(460px,calc(100vh-48px))] max-w-none max-h-none p-0 rounded-[8px] border border-rule bg-surface text-ink shadow-[0_20px_56px_#000a] overflow-hidden open:flex open:flex-col"
       aria-labelledby="forecast-settings-title"
       onCancel={event => {
         event.preventDefault();
@@ -44,12 +44,12 @@ export function ForecastSettingsModal({ open, settings, onApply, onClose }: Prop
         if (event.target === dialogRef.current) onClose();
       }}
     >
-      <form className="forecast-modal-form" onSubmit={handleSubmit}>
-        <header className="forecast-modal-head">
-          <h2 id="forecast-settings-title">Kronos Forecast</h2>
+      <form className="flex flex-col flex-1 min-h-0" onSubmit={handleSubmit}>
+        <header className="flex items-center justify-between gap-3 px-[18px] py-[14px] border-b border-rule">
+          <h2 id="forecast-settings-title" className="text-base font-semibold">Kronos Forecast</h2>
           <button
             type="button"
-            className="forecast-modal-close"
+            className="grid place-items-center w-[30px] min-h-[30px] p-0 border border-transparent bg-transparent text-muted hover:text-ink hover:bg-raised"
             aria-label="Close forecast settings"
             onClick={onClose}
           >
@@ -57,18 +57,19 @@ export function ForecastSettingsModal({ open, settings, onApply, onClose }: Prop
           </button>
         </header>
 
-        <div className="forecast-modal-body">
-          <section className="forecast-settings-section" aria-label="Chart Display">
-            <h3 className="forecast-section-title">Chart Display</h3>
-            <label className="forecast-option">
+        <div className="flex-1 min-h-0 overflow-y-auto px-[18px] py-5">
+          <section className="grid gap-[14px]" aria-label="Chart Display">
+            <h3 className="text-xs font-semibold tracking-[0.06em] uppercase text-muted">Chart Display</h3>
+            <label className="flex items-start gap-3 px-3 py-[10px] border border-rule rounded-[6px] bg-chart cursor-pointer hover:border-muted">
               <input
                 type="checkbox"
+                className="w-4 h-4 mx-0 mb-0 mt-[2px] accent-study-2 cursor-pointer shrink-0"
                 checked={draft.showOverlay}
                 onChange={event => setDraft(current => ({ ...current, showOverlay: event.target.checked }))}
               />
               <div>
-                <span className="forecast-option-title">Show forecast overlay</span>
-                <p className="forecast-option-desc">
+                <span className="block text-[0.9rem] font-medium text-ink">Show forecast overlay</span>
+                <p className="mt-1 text-[0.813rem] leading-[1.4] text-muted">
                   Shade the forecast horizon, top accent bar, and boundary divider on the chart.
                 </p>
               </div>
@@ -76,9 +77,9 @@ export function ForecastSettingsModal({ open, settings, onApply, onClose }: Prop
           </section>
         </div>
 
-        <footer className="forecast-modal-foot">
-          <button type="button" onClick={onClose}>Cancel</button>
-          <button type="submit" className="primary">Apply</button>
+        <footer className="flex items-center justify-end gap-2 px-[18px] py-[14px] border-t border-rule bg-surface">
+          <button type="button" className="min-w-[84px]" onClick={onClose}>Cancel</button>
+          <button type="submit" className="primary min-w-[84px]">Apply</button>
         </footer>
       </form>
     </dialog>

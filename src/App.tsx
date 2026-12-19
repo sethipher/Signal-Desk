@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Eye, EyeOff, Settings } from "lucide-react";
 import engine from "../engine.js";
 import { PriceChart } from "./PriceChart";
 import { Studies } from "./Studies";
 import { ForecastSettingsModal } from "./components/ForecastSettingsModal";
+import { ForecastToolbar } from "./components/ForecastToolbar";
+import { IndicatorLegend } from "./components/IndicatorLegend";
 import { Sidebar } from "./components/SideBar";
 import { TopBar } from "./components/TopBar";
 import { useMarket } from "./useMarket";
@@ -31,7 +32,10 @@ function ChartPane(
 	refresh,
 	onTests,
 	showForecastOverlay,
-	onOpenForecastSettings
+	onOpenForecastSettings,
+	onToggleIndicator,
+	onRemoveIndicator,
+	onOpenIndicatorSettings
 }: {
 	pane: Pane;
 	index: number;
@@ -47,6 +51,9 @@ function ChartPane(
 	onTests(index: number, tests: StrategyResult[]): void;
 	showForecastOverlay: boolean;
 	onOpenForecastSettings(): void;
+	onToggleIndicator(indicatorIndex: number): void;
+	onRemoveIndicator(indicatorIndex: number): void;
+	onOpenIndicatorSettings(): void;
 }) {
 	const data = useMarket(pane, refresh);
 	const [hover, setHover] = useState<Bar | null>(null);
@@ -97,41 +104,6 @@ function ChartPane(
 				</div>
 			}
 
-			{forecast && (
-				forecast.status === "ready" ? (
-					<div className="chart-feedback" data-forecast={forecast.status} data-forecast-hidden={!forecastVisible} role="status">
-						<div className="forecast-toolbar">
-							<span>Kronos forecast · 5 bars</span>
-							<div className="forecast-toolbar-actions">
-								<button
-									type="button"
-									className="forecast-icon-btn"
-									aria-label="Kronos forecast settings"
-									title="Forecast settings"
-									onClick={onOpenForecastSettings}
-								>
-									<Settings size={14} aria-hidden="true" />
-								</button>
-								<button
-									type="button"
-									className="forecast-icon-btn forecast-eye-btn"
-									aria-label={forecastVisible ? "Hide forecast" : "Show forecast"}
-									title={forecastVisible ? "Hide forecast" : "Show forecast"}
-									aria-pressed={!forecastVisible}
-									onClick={() => setForecastVisible(current => !current)}
-								>
-									{forecastVisible ? <Eye size={14} aria-hidden="true" /> : <EyeOff size={14} aria-hidden="true" />}
-								</button>
-							</div>
-						</div>
-					</div>
-				) : (
-					<div className="chart-feedback" data-forecast={forecast.status} role="status">
-						{forecast.status === "running" ? "Running Kronos forecast…" : forecast.message}
-					</div>
-				)
-			)}
-
 			<PriceChart
 				symbol={pane.symbol}
 				interval={pane.interval}
@@ -155,6 +127,24 @@ function ChartPane(
 				forecast={forecast?.status === "ready" ? forecast.result : undefined}
 				forecastVisible={forecastVisible}
 				showForecastOverlay={showForecastOverlay}
+				legend={
+					<>
+						{forecast && (
+							<ForecastToolbar
+								forecast={forecast}
+								visible={forecastVisible}
+								onToggleVisible={() => setForecastVisible(current => !current)}
+								onOpenSettings={onOpenForecastSettings}
+							/>
+						)}
+						<IndicatorLegend
+							indicators={pane.indicators}
+							onToggle={onToggleIndicator}
+							onRemove={onRemoveIndicator}
+							onOpenSettings={onOpenIndicatorSettings}
+						/>
+					</>
+				}
 			/>
 		</article>
 	);
@@ -267,6 +257,32 @@ export default function App() {
 			return { ...previous, drawings: { ...previous.drawings, [key]: updated } };
 		});
 	}
+	function openIndicatorSettings(index: number) {
+		activate(index);
+		setPanel(true);
+		setState(previous => ({ ...previous, tab: "indicators" }));
+	}
+	function toggleIndicator(index: number, indicatorIndex: number) {
+		setState(previous => ({
+			...previous,
+			panes: previous.panes.map((item, i) => i !== index ? item : {
+				...item,
+				indicators: item.indicators.map((study, j) => j !== indicatorIndex ? study : {
+					...study,
+					hidden: !study.hidden
+				})
+			})
+		}));
+	}
+	function removeIndicator(index: number, indicatorIndex: number) {
+		setState(previous => ({
+			...previous,
+			panes: previous.panes.map((item, i) => i !== index ? item : {
+				...item,
+				indicators: item.indicators.filter((_, j) => j !== indicatorIndex)
+			})
+		}));
+	}
 	function chooseTab(tab: StudyTab) {
 		setPanel(!panel || tab !== state.tab);
 		setState(previous => ({ ...previous, tab }));
@@ -331,6 +347,9 @@ export default function App() {
 							tool={tool} reset={resets[index]} refresh={refreshes[index]} onTests={recordTests}
 							showForecastOverlay={state.forecast.showOverlay}
 							onOpenForecastSettings={() => setForecastSettingsOpen(true)}
+							onToggleIndicator={indicatorIndex => toggleIndicator(index, indicatorIndex)}
+							onRemoveIndicator={indicatorIndex => removeIndicator(index, indicatorIndex)}
+							onOpenIndicatorSettings={() => openIndicatorSettings(index)}
 						/>)
 					}
 				</div>

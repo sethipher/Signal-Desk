@@ -1,0 +1,84 @@
+import { useState } from "react";
+import { ChevronDown, ChevronUp, Eye, EyeOff, Settings, X } from "lucide-react";
+import engine from "../../engine.js";
+import { studyToken } from "../model";
+import type { Study } from "../model";
+import { ChartLegendAction, ChartLegendRow } from "./ChartLegendRow";
+
+interface Props {
+  indicators: Study[];
+  onToggle(index: number): void;
+  onRemove(index: number): void;
+  onOpenSettings(): void;
+}
+
+export function IndicatorLegend({
+  indicators,
+  onToggle,
+  onRemove,
+  onOpenSettings,
+}: Props) {
+  const [collapsed, setCollapsed] = useState(false);
+
+  if (indicators.length === 0) return null;
+
+  return (
+    <div className="flex flex-col items-start gap-[2px] max-w-full pointer-events-none">
+      {!collapsed && (
+        <div className="flex flex-col items-start gap-[2px] max-w-full" aria-label="Active indicators">
+          {indicators.map((study, index) => {
+            const definition = engine.indicators[study.kind];
+            if (!definition) return null;
+            const title = definition.label ?? definition.name;
+            const params = study.params.length > 0 ? ` ${study.params.join(" ")}` : "";
+            const label = `${title}${params}`;
+            const hidden = Boolean(study.hidden);
+
+            return (
+              <ChartLegendRow
+                key={`${study.kind}-${index}`}
+                label={label}
+                color={`var(${studyToken(index)})`}
+                hidden={hidden}
+                actions={
+                  <>
+                    <ChartLegendAction
+                      label={`Configure ${title}`}
+                      onClick={onOpenSettings}
+                    >
+                      <Settings size={14} aria-hidden="true" />
+                    </ChartLegendAction>
+                    <ChartLegendAction
+                      label={hidden ? `Show ${title}` : `Hide ${title}`}
+                      pressed={hidden}
+                      keepVisibleWhenHidden
+                      onClick={() => onToggle(index)}
+                    >
+                      {hidden ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
+                    </ChartLegendAction>
+                    <ChartLegendAction
+                      label={`Remove ${title}`}
+                      onClick={() => onRemove(index)}
+                    >
+                      <X size={14} aria-hidden="true" />
+                    </ChartLegendAction>
+                  </>
+                }
+              />
+            );
+          })}
+        </div>
+      )}
+      <button
+        type="button"
+        className="inline-grid place-items-center w-6 min-h-[18px] mt-[2px] p-0 border border-rule rounded-[4px] bg-surface text-muted pointer-events-auto [transition:background-color_120ms_ease,border-color_120ms_ease,color_120ms_ease] hover:bg-raised hover:border-muted hover:text-ink"
+        aria-expanded={!collapsed}
+        aria-label={collapsed ? "Show indicators list" : "Hide indicators list"}
+        title={collapsed ? "Show indicators list" : "Hide indicators list"}
+        onClick={() => setCollapsed(current => !current)}
+      >
+        {collapsed ? <ChevronDown size={12} aria-hidden="true" /> : <ChevronUp size={12} aria-hidden="true" />}
+      </button>
+    </div>
+  );
+}

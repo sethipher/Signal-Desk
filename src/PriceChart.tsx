@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import {
   CandlestickSeries, ColorType, CrosshairMode, HistogramSeries, LineSeries, LineStyle,
   createChart, createSeriesMarkers
@@ -239,6 +240,7 @@ interface Props {
   forecast?: ForecastResult;
   forecastVisible?: boolean;
   showForecastOverlay?: boolean;
+  legend?: ReactNode;
 }
 interface ChartInstance {
   chart: IChartApi; 
@@ -553,14 +555,15 @@ export function PriceChart(props: Props) {
         pane = panes.get(study.kind)!;
       }
       const color = cssColor(studyToken(i));
+      const visible = !study.hidden;
       if (study.kind === "volume") {
-        const series = state.chart.addSeries(HistogramSeries, { color, priceFormat: { type: "volume" }, priceLineVisible: false, lastValueVisible: false }, pane);
+        const series = state.chart.addSeries(HistogramSeries, { color, visible, priceFormat: { type: "volume" }, priceLineVisible: false, lastValueVisible: false }, pane);
         state.studies.push({ study, series, line: 0 });
       } else {
         const lines = study.kind === "boll" ? 3 : study.kind === "macd" ? 2 : 1;
         for (let line = 0; line < lines; line++) {
           const series = state.chart.addSeries(LineSeries, {
-            color, lineWidth: 1, lineStyle: line === 1 ? LineStyle.Dashed : LineStyle.Solid,
+            color, visible, lineWidth: 1, lineStyle: line === 1 ? LineStyle.Dashed : LineStyle.Solid,
             crosshairMarkerVisible: false, priceLineVisible: false, lastValueVisible: false
           }, pane);
           state.studies.push({ study, series, line });
@@ -677,6 +680,7 @@ export function PriceChart(props: Props) {
 
   return <div className="chart-area">
     <div className="plot lw-chart" ref={container} tabIndex={0} aria-label={`Candlestick chart for ${props.symbol}`} />
+    {props.legend && <div className="chart-legend">{props.legend}</div>}
     {selected && props.active && props.tool === "pan" && <button type="button" className="drawing-delete" title="Delete selected drawing (Delete)"
       onClick={() => {
         instance.current?.cancelDrag();
