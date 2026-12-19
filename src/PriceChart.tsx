@@ -678,18 +678,34 @@ export function PriceChart(props: Props) {
     instance.current?.select();
   }, [props.active, props.tool]);
 
-  return <div className="chart-area">
+  return (
+  <div className="chart-area">
     <div className="plot lw-chart" ref={container} tabIndex={0} aria-label={`Candlestick chart for ${props.symbol}`} />
-    {props.legend && <div className="chart-legend">{props.legend}</div>}
-    {selected && props.active && props.tool === "pan" && <button type="button" className="drawing-delete" title="Delete selected drawing (Delete)"
-      onClick={() => {
-        instance.current?.cancelDrag();
-        props.onDrawingChange(selected);
-        instance.current?.select();
-        container.current?.focus({ preventScroll: true });
-      }}>Delete drawing</button>}
-    {props.historyStatus && <div className="history-status" role="status">
-      {props.historyStatus} {props.historyError && <button type="button" onClick={props.loadOlder}>Retry history</button>}
-    </div>}
-  </div>;
+      {props.legend && <div className="chart-legend">{props.legend}</div>}
+      {selected && props.active && props.tool === "pan" && 
+        <button 
+          type="button" 
+          className="drawing-delete" 
+          title="Delete selected drawing (Delete)"
+          onClick={() => {
+            instance.current?.cancelDrag();
+            props.onDrawingChange(selected);
+            instance.current?.select();
+            container.current?.focus({ preventScroll: true });
+          }}
+        >
+          Delete drawing
+        </button>
+      }
+      {props.historyStatus && 
+        <div className="history-status" role="status">
+          {props.historyStatus} 
+          {props.historyError && 
+            <button type="button" onClick={props.loadOlder}>
+              Retry history
+            </button>
+          }
+        </div>}
+  </div>
+  );
 }

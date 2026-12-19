@@ -87,8 +87,8 @@ function createMainWindow(): BrowserWindow {
     y,
     backgroundColor: '#0A0A0F',
     show: false,
-    // frame: false,
-    // titleBarStyle: 'hidden',
+    frame: false,
+    titleBarStyle: 'hidden',
     icon: iconPath(),
     webPreferences: {
       preload: join(__dirname, 'preload.js'),

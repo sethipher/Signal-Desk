@@ -12,6 +12,9 @@ import { useForecast } from "./useForecast";
 import { drawingKey, emptyDrawings, formatPrice, loadWorkspace, storageKey, supportsSecondInterval } from "./model";
 import type { Anchor, Drawing, ForecastSettings, Interval, Layout, Pane, Source, StrategyResult, StudyTab, Tool } from "./model";
 import type { Bar } from "@shared/types";
+import { TitleBar } from "./components/TitleBar.js";
+import { ToastProvider } from "./state/ToastProvider.js";
+import { AppStateProvider } from "./state/AppStateProvider.js";
 
 const priceDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 const secondPriceDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "medium", timeZone: "UTC" });
@@ -19,42 +22,42 @@ const quantity = new Intl.NumberFormat("en-US", { notation: "compact", maximumFr
 
 function ChartPane(
 	{
-	pane,
-	index,
-	active,
-	activate,
-	onPoint,
-	onDrawingChange,
-	start,
-	drawings,
-	tool,
-	reset,
-	refresh,
-	onTests,
-	showForecastOverlay,
-	onOpenForecastSettings,
-	onToggleIndicator,
-	onRemoveIndicator,
-	onOpenIndicatorSettings
-}: {
-	pane: Pane;
-	index: number;
-	active: boolean;
-	activate(): void;
-	onPoint(anchor: Anchor): void;
-	start?: Anchor;
-	onDrawingChange(drawing: Drawing, replacement?: Drawing): void;
-	drawings: Drawing[];
-	tool: Tool;
-	reset: number;
-	refresh: number;
-	onTests(index: number, tests: StrategyResult[]): void;
-	showForecastOverlay: boolean;
-	onOpenForecastSettings(): void;
-	onToggleIndicator(indicatorIndex: number): void;
-	onRemoveIndicator(indicatorIndex: number): void;
-	onOpenIndicatorSettings(): void;
-}) {
+		pane,
+		index,
+		active,
+		activate,
+		onPoint,
+		onDrawingChange,
+		start,
+		drawings,
+		tool,
+		reset,
+		refresh,
+		onTests,
+		showForecastOverlay,
+		onOpenForecastSettings,
+		onToggleIndicator,
+		onRemoveIndicator,
+		onOpenIndicatorSettings
+	}: {
+		pane: Pane;
+		index: number;
+		active: boolean;
+		activate(): void;
+		onPoint(anchor: Anchor): void;
+		start?: Anchor;
+		onDrawingChange(drawing: Drawing, replacement?: Drawing): void;
+		drawings: Drawing[];
+		tool: Tool;
+		reset: number;
+		refresh: number;
+		onTests(index: number, tests: StrategyResult[]): void;
+		showForecastOverlay: boolean;
+		onOpenForecastSettings(): void;
+		onToggleIndicator(indicatorIndex: number): void;
+		onRemoveIndicator(indicatorIndex: number): void;
+		onOpenIndicatorSettings(): void;
+	}) {
 	const data = useMarket(pane, refresh);
 	const [hover, setHover] = useState<Bar | null>(null);
 	const [forecastVisible, setForecastVisible] = useState(true);
@@ -77,7 +80,7 @@ function ChartPane(
 				: "";
 	return (
 		<article className={`pane${active ? " active" : ""}`} aria-label={`Chart ${index + 1}`} onPointerDownCapture={activate}>
-			
+
 			<div className="chart-title">
 				<h3>{pane.symbol}</h3>
 				{latest && <strong>{formatPrice(latest.c)}</strong>}
@@ -87,7 +90,7 @@ function ChartPane(
 					{forecast?.status === "ready" ? "Clear forecast" : "Forecast"}
 				</button>}
 			</div>
-			
+
 			<div className="readout">
 				{bar &&
 					<>
@@ -97,7 +100,7 @@ function ChartPane(
 					</>
 				}
 			</div>
-			
+
 			{data.feedback &&
 				<div className="chart-feedback" role="status">
 					{data.feedback}
@@ -150,7 +153,20 @@ function ChartPane(
 	);
 }
 
+
+
 export default function App() {
+	return (
+		<ToastProvider>
+			<AppStateProvider>
+				<Shell />
+			</AppStateProvider>
+		</ToastProvider>
+	);
+}
+
+
+function Shell() {
 	const [state, setState] = useState(loadWorkspace);
 	const [panel, setPanel] = useState(false);
 	const [forecastSettingsOpen, setForecastSettingsOpen] = useState(false);
@@ -307,62 +323,69 @@ export default function App() {
 			setImportStatus(`Imported ${bars.length.toLocaleString()} candles into ${pane.symbol}.`);
 		} catch (error) { setImportStatus(error instanceof Error ? error.message : "Could not read CSV."); }
 	}
-	return <>
-		<TopBar
-			pane={pane}
-			active={state.active}
-			layout={state.layout}
-			studyTab={state.tab}
-			studyPanelOpen={panel}
-			onSymbol={chooseSymbol}
-			onInterval={chooseInterval}
-			onSource={chooseSource}
-			onStudyTab={chooseTab}
-			onLayout={chooseLayout}
-			onReset={() => setResets(values => values.map((value, i) => i === state.active ? value + 1 : value))}
-			onRefresh={() => setRefreshes(values => values.map((value, i) => i === state.active ? value + 1 : value))}
-		/>
-		<main className="workspace">
-			<Sidebar
-				tool={tool}
-				canUndo={Boolean(state.drawings[drawingKey(pane)]?.length)}
-				onUndo={undo}
-				onTool={id => { setDraft(undefined); setTool(tool === id ? "pan" : id); }}
+
+	return (
+		<div className="flex h-full w-full flex-col">
+			<TitleBar />
+			<TopBar
+				pane={pane}
+				active={state.active}
+				layout={state.layout}
+				studyTab={state.tab}
+				studyPanelOpen={panel}
+				onSymbol={chooseSymbol}
+				onInterval={chooseInterval}
+				onSource={chooseSource}
+				onStudyTab={chooseTab}
+				onLayout={chooseLayout}
+				onReset={() => setResets(values => values.map((value, i) => i === state.active ? value + 1 : value))}
+				onRefresh={() => setRefreshes(values => values.map((value, i) => i === state.active ? value + 1 : value))}
 			/>
-			<section className="board" aria-label="Chart workspace">
-				{tool !== "pan" &&
-					<p className="drawing-hint" role="status">
-						{tool === "level" ? "Click a price to place a horizontal level" : draft ? "Click the endpoint of the trendline" : "Click the starting point of the trendline"}
-					</p>}
-				<div className="charts" id="charts" data-layout={state.layout}>
-					{state.panes.slice(0, state.layout).map((item, index) =>
-						<ChartPane
-							key={index}
-							pane={item}
-							index={index}
-							active={index === state.active} activate={() => activate(index)} onPoint={anchor => place(index, anchor)}
-							onDrawingChange={(drawing, replacement) => changeDrawing(drawingKey(item), drawing, replacement)}
-							start={draft?.index === index ? draft.start : undefined}
-							drawings={state.drawings[drawingKey(item)] ?? emptyDrawings}
-							tool={tool} reset={resets[index]} refresh={refreshes[index]} onTests={recordTests}
-							showForecastOverlay={state.forecast.showOverlay}
-							onOpenForecastSettings={() => setForecastSettingsOpen(true)}
-							onToggleIndicator={indicatorIndex => toggleIndicator(index, indicatorIndex)}
-							onRemoveIndicator={indicatorIndex => removeIndicator(index, indicatorIndex)}
-							onOpenIndicatorSettings={() => openIndicatorSettings(index)}
-						/>)
-					}
-				</div>
-			</section>
-			{panel && <Studies key={`${state.active}:${state.tab}`} pane={pane} tab={state.tab} tests={tests[state.active] ?? []}
-				close={() => setPanel(false)} change={studies => updatePane(state.active, { [state.tab]: studies })} />}
-		</main>
-		{(symbolError || notice) && <p className="workspace-notice" role="status">{symbolError || notice}</p>}
-		<ForecastSettingsModal
-			open={forecastSettingsOpen}
-			settings={state.forecast}
-			onApply={(forecast: ForecastSettings) => setState(previous => ({ ...previous, forecast }))}
-			onClose={() => setForecastSettingsOpen(false)}
-		/>
-	</>;
+			<div className="relative flex h-[calc(100%-2.25rem)] w-full">
+				<Sidebar
+					tool={tool}
+					canUndo={Boolean(state.drawings[drawingKey(pane)]?.length)}
+					onUndo={undo}
+					onTool={id => { setDraft(undefined); setTool(tool === id ? "pan" : id); }}
+				/>
+				<main className="relative flex flex-1 flex-col overflow-hidden">
+
+					<section className="flex flex-1 overflow-hidden" aria-label="Chart workspace">
+						{tool !== "pan" &&
+							<p className="drawing-hint" role="status">
+								{tool === "level" ? "Click a price to place a horizontal level" : draft ? "Click the endpoint of the trendline" : "Click the starting point of the trendline"}
+							</p>}
+						<div className="charts" id="charts" data-layout={state.layout}>
+							{state.panes.slice(0, state.layout).map((item, index) =>
+								<ChartPane
+									key={index}
+									pane={item}
+									index={index}
+									active={index === state.active} activate={() => activate(index)} onPoint={anchor => place(index, anchor)}
+									onDrawingChange={(drawing, replacement) => changeDrawing(drawingKey(item), drawing, replacement)}
+									start={draft?.index === index ? draft.start : undefined}
+									drawings={state.drawings[drawingKey(item)] ?? emptyDrawings}
+									tool={tool} reset={resets[index]} refresh={refreshes[index]} onTests={recordTests}
+									showForecastOverlay={state.forecast.showOverlay}
+									onOpenForecastSettings={() => setForecastSettingsOpen(true)}
+									onToggleIndicator={indicatorIndex => toggleIndicator(index, indicatorIndex)}
+									onRemoveIndicator={indicatorIndex => removeIndicator(index, indicatorIndex)}
+									onOpenIndicatorSettings={() => openIndicatorSettings(index)}
+								/>)
+							}
+						</div>
+					</section>
+					{panel && <Studies key={`${state.active}:${state.tab}`} pane={pane} tab={state.tab} tests={tests[state.active] ?? []}
+						close={() => setPanel(false)} change={studies => updatePane(state.active, { [state.tab]: studies })} />}
+				</main>
+				{(symbolError || notice) && <p className="workspace-notice" role="status">{symbolError || notice}</p>}
+				<ForecastSettingsModal
+					open={forecastSettingsOpen}
+					settings={state.forecast}
+					onApply={(forecast: ForecastSettings) => setState(previous => ({ ...previous, forecast }))}
+					onClose={() => setForecastSettingsOpen(false)}
+				/>
+			</div>
+		</div>
+	);
 }

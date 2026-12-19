@@ -24,22 +24,24 @@ export function Sidebar({ tool, canUndo, onTool, onUndo }: {
   onTool(tool: Tool): void;
   onUndo(): void;
 }) {
-  return <nav className="drawing-tools" aria-label="Drawing tools">
-    {tools.map(([id, label, title]) => 
-      <button key={id} 
-          type="button" 
-          data-draw={id} 
-          aria-label={label} 
+  return (
+    <nav className="drawing-tools min-w-[48px]" aria-label="Drawing tools">
+      {tools.map(([id, label, title]) =>
+        <button key={id}
+          type="button"
+          data-draw={id}
+          aria-label={label}
           title={title}
           aria-pressed={tool === id} onClick={() => onTool(id)}
-          aria-keyshortcuts={id === "level" 
-                                  ? "Control+J" 
-                                  : undefined} >
-        {toolIcons[id] ?? <span className={`draw-icon icon-${id}`} aria-hidden="true" />}
+          aria-keyshortcuts={id === "level"
+            ? "Control+J"
+            : undefined} >
+          {toolIcons[id] ?? <span className={`draw-icon icon-${id}`} aria-hidden="true" />}
+        </button>
+      )}
+      <button type="button" id="undo-drawing" aria-label="Undo last drawing" title="Undo last drawing" disabled={!canUndo} onClick={onUndo}>
+        <span className="draw-icon icon-undo" aria-hidden="true" />
       </button>
-    )}
-    <button type="button" id="undo-drawing" aria-label="Undo last drawing" title="Undo last drawing" disabled={!canUndo} onClick={onUndo}>
-      <span className="draw-icon icon-undo" aria-hidden="true" />
-    </button>
-  </nav>;
+    </nav>
+  );
 }

@@ -120,11 +120,12 @@
   }
 }
 
-.mast,
-.workspace {
-  width: 100%;
+.titlebar-drag {
+  -webkit-app-region: drag;
 }
-
+.titlebar-no-drag {
+  -webkit-app-region: no-drag;
+}
 
 .brand,
 .layouts,
@@ -204,13 +205,6 @@
   border-top: 1px solid currentColor;
 }
 
-.workspace {
-  position: relative;
-  display: grid;
-  grid-template-columns: 48px minmax(0, 1fr);
-  min-height: 0;
-}
-
 @layer base {
   body {
     height: 100dvh;
@@ -219,8 +213,6 @@
 
 #root {
   height: 100%;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
 }
 
 .board {
