@@ -283,7 +283,7 @@ export function PriceChart(props: Props) {
       autoSize: true,
       layout: {
         background: { type: ColorType.Solid, color: cssColor("--chart") },
-        textColor: cssColor("--muted"), attributionLogo: true,
+        textColor: cssColor("--muted-foreground"), attributionLogo: true,
         panes: { separatorColor: rule, separatorHoverColor: grid }
       },
       grid: { vertLines: { color: grid }, horzLines: { color: grid } },
@@ -308,7 +308,7 @@ export function PriceChart(props: Props) {
     const forecastOverlay = new ForecastOverlay(chart, forecastAccent);
     forecast.attachPrimitive(forecastOverlay);
     const markerLayer = createSeriesMarkers(candles, []);
-    const trends = new TrendOverlay(chart, candles, cssColor("--accent"));
+    const trends = new TrendOverlay(chart, candles, cssColor("--primary"));
     candles.attachPrimitive(trends);
     const scale = chart.timeScale();
     const select = (drawing?: Drawing) => {
@@ -648,7 +648,7 @@ export function PriceChart(props: Props) {
     for (const drawing of props.drawings) {
       if (drawing.kind !== "level" || state.levels.has(drawing)) continue;
       state.levels.set(drawing, state.candles.createPriceLine({
-        price: drawing.price, color: cssColor("--accent"), lineWidth: 1, lineStyle: LineStyle.Solid, axisLabelVisible: true
+        price: drawing.price, color: cssColor("--primary"), lineWidth: 1, lineStyle: LineStyle.Solid, axisLabelVisible: true
       }));
     }
     if (state.trends.selected && !props.drawings.includes(state.trends.selected)) {

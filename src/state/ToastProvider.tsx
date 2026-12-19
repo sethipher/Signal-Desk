@@ -108,7 +108,7 @@ function ToastItem({ toast, onClose }: { toast: Toast; onClose: () => void }) {
       <div className="flex-1 text-sm">{toast.message}</div>
       <button
         onClick={onClose}
-        className="text-muted hover:text-white"
+        className="text-muted-foreground hover:text-white"
         aria-label="Dismiss"
       >
         <X className="h-4 w-4" />

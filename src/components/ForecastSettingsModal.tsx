@@ -1,6 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import type { ForecastSettings } from "../model";
 
 interface Props {
@@ -11,17 +19,11 @@ interface Props {
 }
 
 export function ForecastSettingsModal({ open, settings, onApply, onClose }: Props) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState<ForecastSettings>(settings);
 
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
     if (open) {
       setDraft(settings);
-      if (!dialog.open) dialog.showModal();
-    } else if (dialog.open) {
-      dialog.close();
     }
   }, [open, settings]);
 
@@ -32,56 +34,56 @@ export function ForecastSettingsModal({ open, settings, onApply, onClose }: Prop
   }
 
   return (
-    <dialog
-      ref={dialogRef}
-      className="fixed inset-0 m-auto w-[min(560px,calc(100vw-32px))] h-[min(460px,calc(100vh-48px))] max-w-none max-h-none p-0 rounded-[8px] border border-rule bg-surface text-ink shadow-[0_20px_56px_#000a] overflow-hidden open:flex open:flex-col"
-      aria-labelledby="forecast-settings-title"
-      onCancel={event => {
-        event.preventDefault();
-        onClose();
-      }}
-      onClick={event => {
-        if (event.target === dialogRef.current) onClose();
+    <Dialog
+      open={open}
+      onOpenChange={nextOpen => {
+        if (!nextOpen) onClose();
       }}
     >
-      <form className="flex flex-col flex-1 min-h-0" onSubmit={handleSubmit}>
-        <header className="flex items-center justify-between gap-3 px-[18px] py-[14px] border-b border-rule">
-          <h2 id="forecast-settings-title" className="text-base font-semibold">Kronos Forecast</h2>
-          <button
-            type="button"
-            className="grid place-items-center w-[30px] min-h-[30px] p-0 border border-transparent bg-transparent text-muted hover:text-ink hover:bg-raised"
-            aria-label="Close forecast settings"
-            onClick={onClose}
-          >
-            <X size={16} aria-hidden="true" />
-          </button>
-        </header>
+      <DialogContent className="sm:max-w-[520px]">
+        <form className="flex flex-col gap-5" onSubmit={handleSubmit}>
+          <DialogHeader>
+            <DialogTitle>Kronos Forecast</DialogTitle>
+            <DialogDescription>
+              Configure how the forecast displays on the chart.
+            </DialogDescription>
+          </DialogHeader>
 
-        <div className="flex-1 min-h-0 overflow-y-auto px-[18px] py-5">
-          <section className="grid gap-[14px]" aria-label="Chart Display">
-            <h3 className="text-xs font-semibold tracking-[0.06em] uppercase text-muted">Chart Display</h3>
-            <label className="flex items-start gap-3 px-3 py-[10px] border border-rule rounded-[6px] bg-chart cursor-pointer hover:border-muted">
+          <section className="flex flex-col gap-3" aria-label="Chart Display">
+            <h3 className="text-xs font-semibold tracking-wider uppercase text-muted-foreground">
+              Chart Display
+            </h3>
+            <label className="flex items-start gap-3 rounded-lg border border-border bg-background/60 px-3 py-2.5 cursor-pointer hover:border-muted-foreground">
               <input
                 type="checkbox"
-                className="w-4 h-4 mx-0 mb-0 mt-[2px] accent-study-2 cursor-pointer shrink-0"
+                className="mt-0.5 size-4 shrink-0 cursor-pointer accent-study-2"
                 checked={draft.showOverlay}
-                onChange={event => setDraft(current => ({ ...current, showOverlay: event.target.checked }))}
+                onChange={event =>
+                  setDraft(current => ({
+                    ...current,
+                    showOverlay: event.target.checked,
+                  }))
+                }
               />
-              <div>
-                <span className="block text-[0.9rem] font-medium text-ink">Show forecast overlay</span>
-                <p className="mt-1 text-[0.813rem] leading-[1.4] text-muted">
+              <div className="flex flex-col gap-1">
+                <span className="text-sm font-medium text-foreground">
+                  Show forecast overlay
+                </span>
+                <p className="text-xs leading-relaxed text-muted-foreground">
                   Shade the forecast horizon, top accent bar, and boundary divider on the chart.
                 </p>
               </div>
             </label>
           </section>
-        </div>
 
-        <footer className="flex items-center justify-end gap-2 px-[18px] py-[14px] border-t border-rule bg-surface">
-          <button type="button" className="min-w-[84px]" onClick={onClose}>Cancel</button>
-          <button type="submit" className="primary min-w-[84px]">Apply</button>
-        </footer>
-      </form>
-    </dialog>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit">Apply</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

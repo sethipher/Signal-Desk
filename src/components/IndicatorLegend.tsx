@@ -71,7 +71,7 @@ export function IndicatorLegend({
       )}
       <button
         type="button"
-        className="inline-grid place-items-center w-6 min-h-[18px] mt-[2px] p-0 border border-rule rounded-[4px] bg-surface text-muted pointer-events-auto [transition:background-color_120ms_ease,border-color_120ms_ease,color_120ms_ease] hover:bg-raised hover:border-muted hover:text-ink"
+        className="inline-grid place-items-center w-6 min-h-[18px] mt-[2px] p-0 border border-rule rounded-[4px] bg-surface text-muted-foreground pointer-events-auto [transition:background-color_120ms_ease,border-color_120ms_ease,color_120ms_ease] hover:bg-raised hover:border-muted-foreground hover:text-ink"
         aria-expanded={!collapsed}
         aria-label={collapsed ? "Show indicators list" : "Hide indicators list"}
         title={collapsed ? "Show indicators list" : "Hide indicators list"}

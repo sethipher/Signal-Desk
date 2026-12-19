@@ -37,7 +37,7 @@ export function TitleBar() {
             v{appVersion || '1.0.0'}
           </span>
         </div>
-        <div className="hidden items-center gap-2 text-[11px] text-muted lg:flex">
+        <div className="hidden items-center gap-2 text-[11px] text-muted-foreground lg:flex">
           <span className={cls('h-2 w-2 rounded-full', dot, backend.status === 'running' && 'shadow-[0_0_8px_currentColor]')} />
           <span className="capitalize">{backend.status}</span>
         </div>
@@ -47,21 +47,21 @@ export function TitleBar() {
         <button
           onClick={() => window.signal.window.minimize()}
           aria-label="Minimize"
-          className="grid h-9 w-11 place-items-center text-muted hover:bg-white/5 hover:text-white"
+          className="grid h-9 w-11 place-items-center text-muted-foreground hover:bg-white/5 hover:text-white"
         >
           <Minus className="h-3.5 w-3.5" />
         </button>
         <button
           onClick={() => window.signal.window.maximize()}
           aria-label={maxed ? 'Restore' : 'Maximize'}
-          className="grid h-9 w-11 place-items-center text-muted hover:bg-white/5 hover:text-white"
+          className="grid h-9 w-11 place-items-center text-muted-foreground hover:bg-white/5 hover:text-white"
         >
           {maxed ? <Restore className="h-3 w-3" /> : <Square className="h-3 w-3" />}
         </button>
         <button
           onClick={() => window.signal.window.close()}
           aria-label="Close"
-          className="grid h-9 w-11 place-items-center text-muted hover:bg-loss hover:text-white"
+          className="grid h-9 w-11 place-items-center text-muted-foreground hover:bg-loss hover:text-white"
         >
           <X className="h-3.5 w-3.5" />
         </button>

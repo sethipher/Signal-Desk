@@ -23,7 +23,7 @@ export function ChartLegendRow({
 
   return (
     <div
-      className="group/row inline-flex items-center w-fit max-w-full text-[0.813rem] leading-[1.25] tabular-nums pointer-events-auto text-[var(--legend-color,var(--muted))] data-[hidden=true]:text-muted"
+      className="group/row inline-flex items-center w-fit max-w-full text-[0.813rem] leading-[1.25] tabular-nums pointer-events-auto text-[var(--legend-color,var(--muted-foreground))] data-[hidden=true]:text-muted-foreground"
       style={style}
       data-hidden={hidden || undefined}
       role={role}
@@ -59,7 +59,7 @@ export function ChartLegendAction({
   return (
     <button
       type="button"
-      className={`inline-grid place-items-center w-[22px] min-h-[22px] p-0 border border-transparent bg-transparent text-muted opacity-0 pointer-events-none scale-[0.92] [transition:opacity_120ms_ease,transform_120ms_ease,color_120ms_ease,background-color_120ms_ease] group-hover/pill:opacity-100 group-hover/pill:pointer-events-auto group-hover/pill:scale-100 group-focus-within/pill:opacity-100 group-focus-within/pill:pointer-events-auto group-focus-within/pill:scale-100 aria-pressed:text-muted aria-pressed:border-transparent aria-pressed:bg-transparent hover:text-ink hover:bg-surface hover:border-rule aria-pressed:hover:text-ink aria-pressed:hover:bg-surface aria-pressed:hover:border-rule ${visibilityClasses}`}
+      className={`inline-grid place-items-center w-[22px] min-h-[22px] p-0 border border-transparent bg-transparent text-muted-foreground opacity-0 pointer-events-none scale-[0.92] [transition:opacity_120ms_ease,transform_120ms_ease,color_120ms_ease,background-color_120ms_ease] group-hover/pill:opacity-100 group-hover/pill:pointer-events-auto group-hover/pill:scale-100 group-focus-within/pill:opacity-100 group-focus-within/pill:pointer-events-auto group-focus-within/pill:scale-100 aria-pressed:text-muted-foreground aria-pressed:border-transparent aria-pressed:bg-transparent hover:text-ink hover:bg-surface hover:border-rule aria-pressed:hover:text-ink aria-pressed:hover:bg-surface aria-pressed:hover:border-rule ${visibilityClasses}`}
       aria-label={label}
       title={label}
       aria-pressed={pressed}

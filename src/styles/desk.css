@@ -10,9 +10,6 @@
   --rule: #323a38;
   --grid: #272f2e;
   --ink: #f0f0e9;
-  --muted: #aeb6b2;
-  --accent: #f4c36c;
-  --accent-ink: #231b10;
   --accent-wash: #3d3222;
   --up: #5ccbb0;
   --down: #ef8c84;
@@ -51,10 +48,10 @@
     color: inherit;
   }
 
-  button,
-  select,
-  input[type="text"],
-  input[type="number"] {
+  button:where(:not([data-slot])),
+  select:where(:not([data-slot])),
+  input[type="text"]:where(:not([data-slot])),
+  input[type="number"]:where(:not([data-slot])) {
     min-height: 36px;
     border: 1px solid var(--rule);
     border-radius: 5px;
@@ -64,34 +61,34 @@
     font-variant-numeric: tabular-nums;
   }
 
-  button {
+  button:where(:not([data-slot])) {
     cursor: pointer;
   }
 
-  button:hover,
-  select:hover {
+  button:where(:not([data-slot])):hover,
+  select:where(:not([data-slot])):hover {
     background: var(--raised);
   }
 
-  button[aria-pressed="true"] {
-    color: var(--accent);
-    border-color: var(--accent);
+  button:where(:not([data-slot]))[aria-pressed="true"] {
+    color: var(--primary);
+    border-color: var(--primary);
     background: var(--accent-wash);
   }
 
-  button:active {
+  button:where(:not([data-slot])):active {
     transform: translateY(1px);
   }
 
-  button:disabled,
-  select:disabled {
-    color: var(--muted);
+  button:where(:not([data-slot])):disabled,
+  select:where(:not([data-slot])):disabled {
+    color: var(--muted-foreground);
     background: var(--base);
     cursor: not-allowed;
   }
 
   :focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--primary);
     outline-offset: 2px;
   }
 
@@ -151,7 +148,7 @@
   width: 29px;
   height: 29px;
   border-radius: 5px;
-  background: var(--accent);
+  background: var(--primary);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -161,7 +158,7 @@
 .brand-mark i {
   width: 3px;
   height: 8px;
-  background: var(--accent-ink);
+  background: var(--primary-foreground);
 }
 
 .brand-mark i:nth-child(2) {
@@ -349,7 +346,7 @@
 }
 
 .pane.active {
-  box-shadow: inset 0 2px var(--accent);
+  box-shadow: inset 0 2px var(--primary);
 }
 
 
@@ -394,7 +391,7 @@
 .chart-feedback,
 .study-meta,
 .model-note {
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: .813rem;
   font-variant-numeric: tabular-nums;
 }
@@ -541,14 +538,14 @@
 }
 
 .primary {
-  color: var(--accent-ink);
-  background: var(--accent);
-  border-color: var(--accent);
+  color: var(--primary-foreground);
+  background: var(--primary);
+  border-color: var(--primary);
   font-weight: 650;
 }
 
 .primary:hover {
-  color: var(--accent);
+  color: var(--primary);
   background: var(--accent-wash);
 }
 
