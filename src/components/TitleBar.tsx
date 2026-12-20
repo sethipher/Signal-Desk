@@ -26,14 +26,14 @@ export function TitleBar() {
     'bg-dim';
 
   return (
-    <div className="titlebar-drag relative z-30 flex h-9 select-none items-center justify-between border-b border-border bg-void/95 px-3 backdrop-blur">
+    <div className="titlebar-drag relative z-30 flex h-9 select-none items-center justify-between border-b border-border bg-void/95 pl-3 backdrop-blur">
       <div className="flex items-center gap-3">
         <div className="flex items-center gap-2">
           {/* <div className="h-5 w-5 rounded-md bg-glow" /> */}
           <span className="font-pixel text-[10px] uppercase tracking-[0.2em] text-white/90">
             Signal Desk
           </span>
-          <span className="rounded bg-purple/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-purple">
+          <span className="rounded bg-purple-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-purple">
             v{appVersion || '1.0.0'}
           </span>
         </div>
@@ -44,24 +44,30 @@ export function TitleBar() {
       </div>
 
       <div className="titlebar-no-drag flex shrink-0 items-center">
+        {/* MINIMIZE */}
         <button
+          data-slot="titlebar-button"
           onClick={() => window.signal.window.minimize()}
           aria-label="Minimize"
           className="grid h-9 w-11 place-items-center text-muted-foreground hover:bg-white/5 hover:text-white"
         >
           <Minus className="h-3.5 w-3.5" />
         </button>
+        {/* MAXIMIZE */}
         <button
+          data-slot="titlebar-button"
           onClick={() => window.signal.window.maximize()}
           aria-label={maxed ? 'Restore' : 'Maximize'}
           className="grid h-9 w-11 place-items-center text-muted-foreground hover:bg-white/5 hover:text-white"
         >
           {maxed ? <Restore className="h-3 w-3" /> : <Square className="h-3 w-3" />}
         </button>
+        {/* CLOSE WINDOW */}
         <button
+          data-slot="titlebar-button"
           onClick={() => window.signal.window.close()}
           aria-label="Close"
-          className="grid h-9 w-11 place-items-center text-muted-foreground hover:bg-loss hover:text-white"
+          className="grid h-9 w-11 place-items-center text-muted-foreground hover:bg-red-500 hover:text-white"
         >
           <X className="h-3.5 w-3.5" />
         </button>
