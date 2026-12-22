@@ -14,7 +14,6 @@ export interface AppState {
   customProfiles: Profile[];
   startMinimized: boolean;
   startWithWindows: boolean;
-  enableDiscordRpc: boolean;
   enableDesktopNotifications: boolean;
   acceptedDisclaimer: boolean;
   windowBounds: { x: number; y: number; width: number; height: number } | null;

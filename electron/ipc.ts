@@ -1,11 +1,67 @@
-import { ipcMain, BrowserWindow } from "electron";
-import type { ActionResult, ForecastRequest, ForecastResult } from "../shared/types";
+import { app, BrowserWindow, ipcMain, shell } from "electron";
+import type { ActionResult, AppState, ForecastRequest, ForecastResult } from "../shared/types";
 import { pythonBackend } from "./system/python-backend";
+import * as store from './system/settings-store';
+import { setStartWithWindows } from "./system/autostart";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 
 const forecastTimeout = 180_000;
 let forecastPending = false;
 
+const ok = <T>(data?: T, message?: string): ActionResult<T> => ({
+  ok: true,
+  data,
+  message,
+});
+const err = (message: string): ActionResult => ({ ok: false, message });
+
+function broadcastState(state: AppState): void {
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed()) {
+      win.webContents.send('state:changed', state);
+    }
+  }
+}
+
 export function registerIpc(): void {
+    ipcMain.handle('app:version', () => app.getVersion());
+      ipcMain.handle('app:openExternal', async (_e, url: string) => {
+    if (typeof url === 'string' && /^(https?|mailto):/i.test(url)) {
+      await shell.openExternal(url);
+    }
+  });
+  ipcMain.handle('app:showItemInFolder', async (_e, p: string) => {
+    shell.showItemInFolder(p);
+  });
+  ipcMain.handle('app:getUserDataPath', () => app.getPath('userData'));
+
+  ipcMain.handle('state:get', () => store.get());
+
+    ipcMain.handle('state:setDesktopNotifications', (_e, v: boolean) => {
+    const next = store.save({ ...store.get(), enableDesktopNotifications: !!v });
+    broadcastState(next);
+    return ok();
+  });
+  ipcMain.handle('state:setStartMinimized', (_e, v: boolean) => {
+    const next = store.save({ ...store.get(), startMinimized: !!v });
+    broadcastState(next);
+    return ok();
+  });
+  ipcMain.handle('state:setStartWithWindows', (_e, v: boolean) => {
+    setStartWithWindows(!!v);
+    const next = store.save({ ...store.get(), startWithWindows: !!v });
+    broadcastState(next);
+    return ok();
+  });
+  ipcMain.handle('state:acceptDisclaimer', () => {
+    const next = store.save({ ...store.get(), acceptedDisclaimer: true });
+    broadcastState(next);
+    return ok();
+  });
+
+    ipcMain.handle('backend:info', () => pythonBackend.info());
+
     ipcMain.handle("forecast:run", async (event, request: ForecastRequest): Promise<ActionResult<ForecastResult>> => {
         if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame) {
             return { ok: false, message: "Forecasts are available from the chart window." };
@@ -31,6 +87,18 @@ export function registerIpc(): void {
             forecastPending = false;
         }
     });
+
+      ipcMain.handle('logs:tail', async (_e, _limit?: number) => {
+    return logsBuffer.slice(-1 * (_limit || 500));
+  });
+  ipcMain.handle('logs:clear', () => {
+    logsBuffer.length = 0;
+    return ok();
+  });
+  ipcMain.handle('logs:openFolder', async () => {
+    const p = join(app.getPath('userData'), 'logs');
+    if (existsSync(p)) shell.openPath(p);
+  });
     ipcMain.on('window:minimize', (e) => {
         BrowserWindow.fromWebContents(e.sender)?.minimize();
     });

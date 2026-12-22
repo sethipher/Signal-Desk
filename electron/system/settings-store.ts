@@ -17,7 +17,6 @@ export const DEFAULT_STATE: AppState = {
   customProfiles: [],
   startMinimized: false,
   startWithWindows: false,
-  enableDiscordRpc: true,
   enableDesktopNotifications: true,
   acceptedDisclaimer: false,
   windowBounds: null,
@@ -61,8 +60,6 @@ function mergeState(loaded: any): AppState {
     enableDesktopNotifications: typeof loaded.enableDesktopNotifications === 'boolean'
       ? loaded.enableDesktopNotifications : true,
     startWithWindows: !!loaded.startWithWindows,
-    enableDiscordRpc:
-      typeof loaded.enableDiscordRpc === 'boolean' ? loaded.enableDiscordRpc : true,
     acceptedDisclaimer: !!loaded.acceptedDisclaimer,
     windowBounds: loaded.windowBounds || null,
   };
