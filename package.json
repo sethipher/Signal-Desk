@@ -42,5 +42,70 @@
     "cn": "^0.5.2",
     "shadcn": "^4.24.1",
     "tw-animate-css": "^1.5.0"
-  }
+  },
+      "build": {
+        "appId": "com.SignalDesk.app",
+        "productName": "Signal Desk",
+        "files": [
+            "dist/**",
+            "dist-electron/**",
+            "resources/**"
+        ],
+        "extraResources": [
+            {
+                "from": "python/dist",
+                "to": "python",
+                "filter": [
+                    "**/*"
+                ]
+            }
+        ],
+        "asarUnpack": [
+            "**/node_modules/discord-rpc/**",
+            "resources/**"
+        ],
+        "directories": {
+            "buildResources": "build",
+            "output": "release"
+        },
+        "win": {
+            "target": [
+                "nsis"
+            ],
+            "icon": "resources/tray.ico",
+            "artifactName": "${productName}-Setup-${version}.${ext}"
+        },
+        "mac": {
+            "target": [
+                "dmg"
+            ],
+            "icon": "build/icon.png",
+            "category": "public.app-category.finance",
+            "artifactName": "${productName}-${version}-${arch}.${ext}"
+        },
+        "linux": {
+            "target": [
+                "AppImage",
+                "deb"
+            ],
+            "icon": "build/icon.png",
+            "category": "Office",
+            "maintainer": "Sethipher <hi@sethify.com>",
+            "artifactName": "${productName}-${version}.${ext}"
+        },
+        "nsis": {
+            "oneClick": false,
+            "allowToChangeInstallationDirectory": true,
+            "createDesktopShortcut": true,
+            "createStartMenuShortcut": true,
+            "menuCategory": false,
+            "runAfterFinish": true,
+            "installerIcon": "resources/tray.ico",
+            "uninstallerIcon": "resources/tray.ico",
+            "uninstallDisplayName": "Signal Desk",
+            "include": "build/installer.nsh",
+            "shortcutName": "Signal Desk"
+        },
+        "publish": null
+    }
 }
