@@ -71,7 +71,7 @@
 
 :root,
 .dark {
-    --background: #0c0c0c;
+    --background: #131617;
     --foreground: #f0f0e9;
     --card: #1b1f20;
     --card-foreground: #f0f0e9;
@@ -95,7 +95,7 @@
     --chart-4: #9ac995;
     --chart-5: #ed9ebc;
     --radius: 0.625rem;
-    --sidebar: #0c0c0c;
+    --sidebar: #131617;
     --sidebar-foreground: #f0f0e9;
     --sidebar-primary: #f4c36c;
     --sidebar-primary-foreground: #231b10;

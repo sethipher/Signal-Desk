@@ -13,6 +13,7 @@ import type { Anchor, Drawing, ForecastSettings, Interval, Layout, Pane, Source,
 import { TitleBar } from "./components/TitleBar.js";
 import { ToastProvider } from "./state/ToastProvider.js";
 import { AppStateProvider } from "./state/AppStateProvider.js";
+import { TooltipProvider } from "@/components/ui/tooltip";
 
 function ChartPane(
 	{
@@ -21,6 +22,7 @@ function ChartPane(
 		active,
 		activate,
 		onPoint,
+		onCursorAnchor,
 		onDrawingChange,
 		start,
 		drawings,
@@ -39,6 +41,7 @@ function ChartPane(
 		active: boolean;
 		activate(): void;
 		onPoint(anchor: Anchor): void;
+		onCursorAnchor(anchor: Anchor | null): void;
 		start?: Anchor;
 		onDrawingChange(drawing: Drawing, replacement?: Drawing): void;
 		drawings: Drawing[];
@@ -82,6 +85,7 @@ function ChartPane(
 				start={start}
 				drawings={drawings}
 				onPoint={onPoint}
+				onCursorAnchor={onCursorAnchor}
 				onDrawingChange={onDrawingChange}
 				loadOlder={data.loadOlder}
 				historyStatus={data.historyStatus}
@@ -109,11 +113,13 @@ function ChartPane(
 
 export default function App() {
 	return (
-		<ToastProvider>
-			<AppStateProvider>
-				<Shell />
-			</AppStateProvider>
-		</ToastProvider>
+		<TooltipProvider>
+			<ToastProvider>
+				<AppStateProvider>
+					<Shell />
+				</AppStateProvider>
+			</ToastProvider>
+		</TooltipProvider>
 	);
 }
 
@@ -136,6 +142,7 @@ function Shell() {
 	const [connection, setConnection] = useState("");
 	const [importStatus, setImportStatus] = useState("");
 	const dialog = useRef<HTMLDialogElement>(null);
+	const hoveredAnchor = useRef<{ index: number; anchor: Anchor } | null>(null);
 	const pane = state.panes[state.active];
 	const recordTests = useCallback((index: number, results: StrategyResult[]) => {
 		setTests(current => ({ ...current, [index]: results }));
@@ -150,7 +157,27 @@ function Shell() {
 			if (dialog.current?.open || settingsTarget) return;
 			if (event.ctrlKey && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "j") {
 				event.preventDefault();
-				if (!event.repeat) { setDraft(undefined); setTool("level"); }
+				if (event.repeat) return;
+				setDraft(undefined);
+				const hovered = hoveredAnchor.current;
+				if (hovered) {
+					setState(previous => {
+						const targetPane = previous.panes[hovered.index];
+						if (!targetPane) return previous;
+						const key = drawingKey(targetPane);
+						return {
+							...previous,
+							active: hovered.index,
+							drawings: {
+								...previous.drawings,
+								[key]: [...(previous.drawings[key] ?? []), { kind: "level", price: hovered.anchor.price }]
+							}
+						};
+					});
+					setTool("pan");
+				} else {
+					setTool("level");
+				}
 			} else if (event.key === "Escape") {
 				setDraft(undefined);
 				setTool("pan");
@@ -341,6 +368,10 @@ function Shell() {
 									pane={item}
 									index={index}
 									active={index === state.active} activate={() => activate(index)} onPoint={anchor => place(index, anchor)}
+									onCursorAnchor={anchor => {
+										if (anchor) hoveredAnchor.current = { index, anchor };
+										else if (hoveredAnchor.current?.index === index) hoveredAnchor.current = null;
+									}}
 									onDrawingChange={(drawing, replacement) => changeDrawing(drawingKey(item), drawing, replacement)}
 									start={draft?.index === index ? draft.start : undefined}
 									drawings={state.drawings[drawingKey(item)] ?? emptyDrawings}

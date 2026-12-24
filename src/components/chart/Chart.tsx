@@ -40,6 +40,7 @@ interface ChartProps {
   active: boolean; 
   drawings: Drawing[]; 
   onPoint: (anchor: Anchor) => void; 
+  onCursorAnchor?: (anchor: Anchor | null) => void;
   onDrawingChange: (drawing: Drawing, replacement?: Drawing) => void;
   loadOlder?: () => void; 
   historyStatus?: string; 
@@ -109,7 +110,10 @@ export function Chart(props: ChartProps) {
   const forecastResult = props.forecast?.status === "ready" ? props.forecast.result : undefined;
   const forecastVisible = props.forecastVisible !== false;
 
-  useEffect(() => setHover(null), [props.dataset, props.reset]);
+  useEffect(() => {
+    setHover(null);
+    latest.current.onCursorAnchor?.(null);
+  }, [props.dataset, props.reset]);
 
   // Initialize the chart and event handlers once; tear them down on unmount.
   useEffect(() => {
@@ -270,9 +274,11 @@ export function Chart(props: ChartProps) {
     };
     const pointerMove = (event: PointerEvent) => {
       const { x, y } = panePoint(event);
+      const inPane = insidePane(x, y);
+      latest.current.onCursorAnchor?.(inPane ? point(x, y) ?? null : null);
       const hit = pointer?.id === event.pointerId ? pointer.hit : undefined;
       if (!hit || !pointer) {
-        host.classList.toggle("drawing-hover", latest.current.tool === "pan" && insidePane(x, y) && !!trends.hit(x, y));
+        host.classList.toggle("drawing-hover", latest.current.tool === "pan" && inPane && !!trends.hit(x, y));
         return;
       }
       const dx = x - pointer.x, dy = y - pointer.y;
@@ -327,7 +333,10 @@ export function Chart(props: ChartProps) {
         latest.current.onDrawingChange(drawing);
       }
     };
-    const clearHover = () => host.classList.remove("drawing-hover");
+    const clearHover = () => {
+      host.classList.remove("drawing-hover");
+      latest.current.onCursorAnchor?.(null);
+    };
     const checkHistory = (range: ReturnType<typeof scale.getVisibleLogicalRange>) => {
       const current = latest.current;
       if (state.rangeReady && state.dataset === current.dataset && range && range.from < 90 && !current.historyError) current.loadOlder?.();
@@ -352,6 +361,7 @@ export function Chart(props: ChartProps) {
       cancelDrag();
       scale.unsubscribeVisibleLogicalRangeChange(checkHistory);
       chart.unsubscribeCrosshairMove(crosshair);
+      latest.current.onCursorAnchor?.(null);
       paneObserver.current?.disconnect();
       paneObserver.current = null;
       instance.current = null;
