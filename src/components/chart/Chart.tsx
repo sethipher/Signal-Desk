@@ -9,10 +9,12 @@ import type {
   Logical, MouseEventParams, SeriesMarker, Time
 } from "lightweight-charts";
 import engine from "../../../engine.js";
+import { isIndicatorLegendDisabled, isMultiLineIndicator, isSubPaneIndicator } from "../../config/indicators.js";
 import { cssColor, formatPrice, studyToken } from "../../model.js";
 import type { Anchor, Drawing, Interval, StrategyResult, Study, Tool } from "../../model.js";
 import type { Bar } from "@shared/types";
 import type { ForecastState } from "../ForecastToolbar.js";
+import { IndicatorRow } from "../IndicatorRow.js";
 import { ChartHeader } from "./ChartHeader.js";
 import { ForecastOverlay, utc } from "./primitives/ForcastOverlay.js";
 import { CandleSeries, TrendOverlay, Subplot, Pixel, timeAt, DrawingHit } from "./primitives/TrendOverlay.js";
@@ -47,7 +49,7 @@ interface ChartProps {
   feedback?: string;
   onToggleIndicator: (indicatorIndex: number) => void;
   onRemoveIndicator: (indicatorIndex: number) => void;
-  onOpenIndicatorSettings: () => void;
+  onOpenIndicatorSettings: (indicatorIndex: number) => void;
   forecast?: ForecastState;
   forecastVisible?: boolean;
   forecastDisabledReason?: string;
@@ -77,6 +79,18 @@ interface ChartInstance {
   cancelDrag: () => void;
 }
 
+function assignIndicatorPanes(indicators: Study[]) {
+  const panes = new Map<string, number>();
+  return indicators.map((study, index) => {
+    let pane = 0;
+    if (isSubPaneIndicator(study.kind)) {
+      if (!panes.has(study.kind)) panes.set(study.kind, panes.size + 1);
+      pane = panes.get(study.kind)!;
+    }
+    return { study, index, pane };
+  });
+}
+
 function scrollToLatest(chart: IChartApi, count: number) {
   if (!count) return;
   chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, count - 78), to: count + 7 });
@@ -89,6 +103,8 @@ export function Chart(props: ChartProps) {
   const latest = useRef(props);
   const [selected, setSelected] = useState<Drawing>();
   const [hover, setHover] = useState<Bar | null>(null);
+  const [panePositions, setPanePositions] = useState<Array<{ pane: number; top: number }>>([]);
+  const paneObserver = useRef<ResizeObserver | null>(null);
   latest.current = props;
   const forecastResult = props.forecast?.status === "ready" ? props.forecast.result : undefined;
   const forecastVisible = props.forecastVisible !== false;
@@ -106,7 +122,7 @@ export function Chart(props: ChartProps) {
       autoSize: true,
       layout: {
         background: { type: ColorType.Solid, color: cssColor("--chart") },
-        textColor: cssColor("--muted-foreground"), attributionLogo: true,
+        textColor: cssColor("--muted-foreground"), attributionLogo: false,
         panes: { separatorColor: rule, separatorHoverColor: grid }
       },
       grid: { vertLines: { color: grid }, horzLines: { color: grid } },
@@ -336,6 +352,8 @@ export function Chart(props: ChartProps) {
       cancelDrag();
       scale.unsubscribeVisibleLogicalRangeChange(checkHistory);
       chart.unsubscribeCrosshairMove(crosshair);
+      paneObserver.current?.disconnect();
+      paneObserver.current = null;
       instance.current = null;
       chart.remove();
     };
@@ -416,23 +434,26 @@ export function Chart(props: ChartProps) {
     if (!state) return;
     for (const item of state.studies) state.chart.removeSeries(item.series);
     state.studies = [];
-    const panes = new Map<string, number>();
-    for (const [i, study] of props.indicators.entries()) {
-      let pane = 0;
-      if (["volume", "rsi", "macd"].includes(study.kind)) {
-        if (!panes.has(study.kind)) panes.set(study.kind, panes.size + 1);
-        pane = panes.get(study.kind)!;
-      }
+    const assigned = assignIndicatorPanes(props.indicators);
+    for (const { study, index: i, pane } of assigned) {
       const color = cssColor(studyToken(i));
       const visible = !study.hidden;
       if (study.kind === "volume") {
         const series = state.chart.addSeries(HistogramSeries, { color, visible, priceFormat: { type: "volume" }, priceLineVisible: false, lastValueVisible: false }, pane);
         state.studies.push({ study, series, line: 0 });
       } else {
-        const lines = study.kind === "boll" ? 3 : study.kind === "macd" ? 2 : 1;
+        const multiLine = isMultiLineIndicator(study.kind);
+        const lines = study.kind === "boll" ? 3
+          : study.kind === "macd" ? 2
+          : multiLine ? study.params.length
+          : 1;
         for (let line = 0; line < lines; line++) {
+          const lineVisible = visible && !(multiLine && study.hiddenLines?.[line]);
           const series = state.chart.addSeries(LineSeries, {
-            color, visible, lineWidth: 1, lineStyle: line === 1 ? LineStyle.Dashed : LineStyle.Solid,
+            color: multiLine ? (study.colors?.[line] || cssColor(studyToken(i + line))) : color,
+            visible: lineVisible,
+            lineWidth: multiLine ? (study.widths?.[line] ?? 1) : 1,
+            lineStyle: multiLine ? LineStyle.Solid : line === 1 ? LineStyle.Dashed : LineStyle.Solid,
             crosshairMarkerVisible: false, priceLineVisible: false, lastValueVisible: false
           }, pane);
           state.studies.push({ study, series, line });
@@ -440,6 +461,41 @@ export function Chart(props: ChartProps) {
       }
     }
     for (const [i, pane] of state.chart.panes().entries()) pane.setStretchFactor(i === 0 ? 5 : 1);
+
+    const measurePanes = () => {
+      const current = instance.current;
+      const host = container.current;
+      if (!current || !host) return;
+      const hostRect = host.getBoundingClientRect();
+      const chartPanes = current.chart.panes();
+      const next: Array<{ pane: number; top: number }> = [];
+      for (let p = 1; p < chartPanes.length; p++) {
+        const el = chartPanes[p].getHTMLElement();
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.height > 0) next.push({ pane: p, top: Math.round(rect.top - hostRect.top) });
+      }
+      setPanePositions(previous =>
+        previous.length === next.length && previous.every((item, idx) => item.pane === next[idx].pane && item.top === next[idx].top)
+          ? previous
+          : next
+      );
+    };
+
+    paneObserver.current?.disconnect();
+    const observer = new ResizeObserver(measurePanes);
+    if (container.current) observer.observe(container.current);
+    for (const chartPane of state.chart.panes()) {
+      const el = chartPane.getHTMLElement();
+      if (el) observer.observe(el);
+    }
+    paneObserver.current = observer;
+    const frame = requestAnimationFrame(measurePanes);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      if (paneObserver.current === observer) paneObserver.current = null;
+    };
   }, [props.indicators]);
 
   // Calculate and set indicator data for the current bars.
@@ -459,7 +515,7 @@ export function Chart(props: ChartProps) {
     }
   }, [props.indicators, props.bars]);
 
-  // Update the live candle and volume data as the in-progress bar changes.
+  // Update the live candle and indicator data as the in-progress bar changes.
   useEffect(() => {
     const state = instance.current;
     const bar = props.forming;
@@ -469,8 +525,16 @@ export function Chart(props: ChartProps) {
     else state.displayed.push(bar);
     state.candles.update(candle(bar));
     state.trends.bars = state.displayed;
-    for (const { study, series } of state.studies) {
-      if (study.kind === "volume") series.update({ time: utc(bar.t), value: bar.v, color: cssColor(bar.c >= bar.o ? "--up" : "--down") + "80" });
+    const up = cssColor("--up"), down = cssColor("--down");
+    const results = new Map<Study, ReturnType<typeof engine.series>>();
+    for (const { study, series, line } of state.studies) {
+      if (study.kind === "volume") {
+        series.update({ time: utc(bar.t), value: bar.v, color: (bar.c >= bar.o ? up : down) + "80" });
+        continue;
+      }
+      if (!results.has(study)) results.set(study, engine.series(state.displayed, study));
+      const value = results.get(study)?.[line]?.at(-1);
+      if (value != null) series.update({ time: utc(bar.t), value });
     }
   }, [props.forming, props.bars, props.indicators]);
 
@@ -571,6 +635,8 @@ export function Chart(props: ChartProps) {
         ? " (forecast)"
         : "";
 
+  const assignedPanes = assignIndicatorPanes(props.indicators);
+
   return (
   <div className="relative isolate flex flex-1 min-w-0 min-h-[245] min-md:min-h-[285]">
     {/* THE CHART */}
@@ -602,6 +668,29 @@ export function Chart(props: ChartProps) {
       onToggleForecastVisible={props.onToggleForecastVisible}
       onOpenForecastSettings={props.onOpenForecastSettings}
     />
+    {panePositions.map(({ pane, top }) => {
+      const items = assignedPanes.filter(item => item.pane === pane && !isIndicatorLegendDisabled(item.study.kind));
+      if (items.length === 0) return null;
+      return (
+        <div
+          key={`pane-legend-${pane}`}
+          className="absolute left-3 right-23 z-10 flex flex-col items-start gap-[2px] pointer-events-none"
+          style={{ top: top + 6 }}
+          aria-label="Sub-pane indicators"
+        >
+          {items.map(({ study, index }) => (
+            <IndicatorRow
+              key={`${study.kind}-${index}`}
+              study={study}
+              index={index}
+              onOpenSettings={props.onOpenIndicatorSettings}
+              onToggle={props.onToggleIndicator}
+              onRemove={props.onRemoveIndicator}
+            />
+          ))}
+        </div>
+      );
+    })}
       
       {/* Floating drawing toolbar anchored below the selected drawing */}
       {selected && props.active && props.tool === "pan" && (

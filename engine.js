@@ -69,8 +69,8 @@ const DeskEngine = (() => {
     const close = bars.map(bar => bar.c);
     const [a, b, c] = params;
     switch (kind) {
-      case "sma": return [sma(close, a)];
-      case "ema": return [ema(close, a)];
+      case "sma": return params.map(length => sma(close, Number(length)));
+      case "ema": return params.map(length => ema(close, Number(length)));
       case "rsi": return [rsi(close, a)];
       case "volume": return [bars.map(bar => bar.v)];
       case "boll": {

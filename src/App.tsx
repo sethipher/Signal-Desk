@@ -2,13 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import engine from "../engine.js";
 import { Chart } from "./components/chart/Chart";
 import { Studies } from "./Studies";
-import { ForecastSettingsModal } from "./components/ForecastSettingsModal";
+import { SettingsModal, buildForecastSettings, buildIndicatorSettings } from "./components/SettingsModal";
+import type { SettingsSchema } from "./components/SettingsModal";
 import { Sidebar } from "./components/SideBar";
 import { TopBar } from "./components/TopBar";
 import { useMarket } from "./useMarket";
 import { useForecast } from "./useForecast";
 import { drawingKey, emptyDrawings, loadWorkspace, storageKey, supportsSecondInterval } from "./model";
-import type { Anchor, Drawing, ForecastSettings, Interval, Layout, Pane, Source, StrategyResult, StudyTab, Tool } from "./model";
+import type { Anchor, Drawing, ForecastSettings, Interval, Layout, Pane, Source, StrategyResult, Study, StudyTab, Tool } from "./model";
 import { TitleBar } from "./components/TitleBar.js";
 import { ToastProvider } from "./state/ToastProvider.js";
 import { AppStateProvider } from "./state/AppStateProvider.js";
@@ -49,7 +50,7 @@ function ChartPane(
 		onOpenForecastSettings(): void;
 		onToggleIndicator(indicatorIndex: number): void;
 		onRemoveIndicator(indicatorIndex: number): void;
-		onOpenIndicatorSettings(): void;
+		onOpenIndicatorSettings(indicatorIndex: number): void;
 	}) {
 	const data = useMarket(pane, refresh);
 	const [forecastVisible, setForecastVisible] = useState(true);
@@ -117,10 +118,14 @@ export default function App() {
 }
 
 
+type SettingsTarget =
+	| { kind: "forecast" }
+	| { kind: "indicator"; paneIndex: number; indicatorIndex: number };
+
 function Shell() {
 	const [state, setState] = useState(loadWorkspace);
 	const [panel, setPanel] = useState(false);
-	const [forecastSettingsOpen, setForecastSettingsOpen] = useState(false);
+	const [settingsTarget, setSettingsTarget] = useState<SettingsTarget | null>(null);
 	const [tool, setTool] = useState<Tool>("pan");
 	const [draft, setDraft] = useState<{ index: number; start: Anchor }>();
 	const [resets, setResets] = useState([0, 0, 0, 0]);
@@ -142,7 +147,7 @@ function Shell() {
 	}, [state]);
 	useEffect(() => {
 		const key = (event: KeyboardEvent) => {
-			if (dialog.current?.open || forecastSettingsOpen) return;
+			if (dialog.current?.open || settingsTarget) return;
 			if (event.ctrlKey && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "j") {
 				event.preventDefault();
 				if (!event.repeat) { setDraft(undefined); setTool("level"); }
@@ -155,7 +160,7 @@ function Shell() {
 		return () => {
 			document.removeEventListener("keydown", key, true);
 		};
-	}, [forecastSettingsOpen]);
+	}, [settingsTarget]);
 
 	function updatePane(index: number, patch: Partial<Pane>) {
 		setState(previous => ({
@@ -224,10 +229,18 @@ function Shell() {
 			return { ...previous, drawings: { ...previous.drawings, [key]: updated } };
 		});
 	}
-	function openIndicatorSettings(index: number) {
+	function openIndicatorSettings(index: number, indicatorIndex: number) {
 		activate(index);
-		setPanel(true);
-		setState(previous => ({ ...previous, tab: "indicators" }));
+		setSettingsTarget({ kind: "indicator", paneIndex: index, indicatorIndex });
+	}
+	function updateIndicator(index: number, indicatorIndex: number, updated: Study) {
+		setState(previous => ({
+			...previous,
+			panes: previous.panes.map((item, i) => i !== index ? item : {
+				...item,
+				indicators: item.indicators.map((study, j) => j !== indicatorIndex ? study : updated)
+			})
+		}));
 	}
 	function toggleIndicator(index: number, indicatorIndex: number) {
 		setState(previous => ({
@@ -275,6 +288,21 @@ function Shell() {
 		} catch (error) { setImportStatus(error instanceof Error ? error.message : "Could not read CSV."); }
 	}
 
+	const activeSettings: SettingsSchema | null = !settingsTarget
+		? null
+		: settingsTarget.kind === "forecast"
+			? buildForecastSettings(state.forecast, (forecast: ForecastSettings) => setState(previous => ({ ...previous, forecast })))
+			: (() => {
+				const study = state.panes[settingsTarget.paneIndex]?.indicators[settingsTarget.indicatorIndex];
+				if (!study) return null;
+				return buildIndicatorSettings(
+					`indicator:${settingsTarget.paneIndex}:${settingsTarget.indicatorIndex}`,
+					study,
+					settingsTarget.indicatorIndex,
+					updated => updateIndicator(settingsTarget.paneIndex, settingsTarget.indicatorIndex, updated)
+				);
+			})();
+
 	return (
 		<div className="flex h-full w-full flex-col">
 			<TitleBar />
@@ -318,10 +346,10 @@ function Shell() {
 									drawings={state.drawings[drawingKey(item)] ?? emptyDrawings}
 									tool={tool} reset={resets[index]} refresh={refreshes[index]} onTests={recordTests}
 									showForecastOverlay={state.forecast.showOverlay}
-									onOpenForecastSettings={() => setForecastSettingsOpen(true)}
+									onOpenForecastSettings={() => setSettingsTarget({ kind: "forecast" })}
 									onToggleIndicator={indicatorIndex => toggleIndicator(index, indicatorIndex)}
 									onRemoveIndicator={indicatorIndex => removeIndicator(index, indicatorIndex)}
-									onOpenIndicatorSettings={() => openIndicatorSettings(index)}
+									onOpenIndicatorSettings={indicatorIndex => openIndicatorSettings(index, indicatorIndex)}
 								/>)
 							}
 						</div>
@@ -330,11 +358,9 @@ function Shell() {
 						close={() => setPanel(false)} change={studies => updatePane(state.active, { [state.tab]: studies })} />}
 				</main>
 				{(symbolError || notice) && <p className="workspace-notice" role="status">{symbolError || notice}</p>}
-				<ForecastSettingsModal
-					open={forecastSettingsOpen}
-					settings={state.forecast}
-					onApply={(forecast: ForecastSettings) => setState(previous => ({ ...previous, forecast }))}
-					onClose={() => setForecastSettingsOpen(false)}
+				<SettingsModal
+					settings={activeSettings}
+					onClose={() => setSettingsTarget(null)}
 				/>
 			</div>
 		</div>

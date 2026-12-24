@@ -5,9 +5,13 @@ export const supportsSecondInterval = (symbol: string, source: Source) => source
 export type StudyTab = "indicators" | "strategies";
 export type Parameter = [string, number, number, number, number?] | [string, string, Record<string, string>];
 export interface StudyDefinition { name: string; params: Parameter[]; label?: string }
+export type LineThickness = 1 | 2 | 3 | 4;
 export interface Study { 
   kind: string; 
   params: Array<string | number>;
+  colors?: string[];
+  widths?: LineThickness[];
+  hiddenLines?: boolean[];
   hidden?: boolean;
 }
 export interface StrategyResult {

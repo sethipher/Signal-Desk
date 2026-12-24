@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { CSSProperties, FormEvent } from "react";
 import engine from "../engine.js";
+import { isMultiLineIndicator } from "./config/indicators";
 import { studyToken } from "./model";
 import type { Pane, StrategyResult, Study, StudyTab } from "./model";
 
@@ -59,11 +60,13 @@ export function Studies({ pane, tab, tests, close, change }: {
     <ul className="study-list">{pane[tab].map((study, i) => {
       const definition = options[study.kind];
       if (!definition) return null;
-      const parameters = definition.params.flatMap(([label, , values], j) => {
-        if (typeof values === "object") return [values[String(study.params[j])]];
-        if (study.kind === "rules" && ((j === 4 && study.params[0] !== "lowRsi") || (j === 5 && study.params[1] !== "highRsi"))) return [];
-        return [`${label} ${study.params[j]}`];
-      });
+      const parameters = isMultiLineIndicator(study.kind)
+        ? study.params.length > 0 ? [`Length ${study.params.join(", ")}`] : []
+        : definition.params.flatMap(([label, , values], j) => {
+          if (typeof values === "object") return [values[String(study.params[j])]];
+          if (study.kind === "rules" && ((j === 4 && study.params[0] !== "lowRsi") || (j === 5 && study.params[1] !== "highRsi"))) return [];
+          return [`${label} ${study.params[j]}`];
+        });
       if (strategy) parameters.push(`${study.params.at(-1)} bps per fill`);
       const test = tests[i];
       return <li className="study-row" key={i}>

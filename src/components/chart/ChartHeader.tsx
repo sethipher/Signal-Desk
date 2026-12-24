@@ -21,7 +21,7 @@ interface ChartHeaderProps {
   indicators: Study[];
   onToggleIndicator(index: number): void;
   onRemoveIndicator(index: number): void;
-  onOpenIndicatorSettings(): void;
+  onOpenIndicatorSettings(index: number): void;
   forecast?: ForecastState;
   forecastVisible: boolean;
   forecastDisabledReason?: string;
