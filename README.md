@@ -1,4 +1,21 @@
+<div align="center">
+
+<img src="resources/tray.png" alt="Signal Desk" width="108" />
+
 # Signal Desk
+
+**A free & open-source TradingView clone with prediction analysis.**
+
+Same thing as TradingView, just with Kronos LLM model built in for forcasting a prediction. 
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-6366F1)](LICENSE)
+&nbsp;[![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white)](#download)
+&nbsp;[![Status: beta](https://img.shields.io/badge/status-beta-F59E0B)](#download)
+&nbsp;[![Price: free](https://img.shields.io/badge/Price-free-EC4899)](#download)
+<br>
+<br>
+<a href="../../releases/latest"><img src="https://img.shields.io/badge/Download%20for%20Windows-Signal%20Desk-2563EB?style=for-the-badge&logo=windows&logoColor=white" alt="Download Polybot" /></a>
+</div>
 
 Signal Desk is a local chart workspace for U.S. stocks and crypto. Double-click `Start Signal Desk.cmd` with Node.js 22.12 or later installed, then open [Signal Desk on this computer](http://127.0.0.1:8765). The launcher installs dependencies on the first run and starts Vite. A new workspace opens with live BTC-USD at 15-minute and one-hour intervals.
 
