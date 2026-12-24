@@ -1,18 +1,57 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import type { FormEvent } from "react";
-import { Check, Plus, X } from "lucide-react";
+import { PlusIcon, XIcon } from "lucide-react";
 import engine from "../../engine.js";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
+  DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { isMultiLineIndicator } from "../config/indicators.js";
 import { cssColor, defaultForecastSettings, studyToken } from "../model.js";
 import type { ForecastSettings, LineThickness, Study } from "../model.js";
 
 const THICKNESS_OPTIONS: LineThickness[] = [1, 2, 3, 4];
+const NUMBER_INPUT_CLASS =
+  "tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none";
 
 export interface LineStyleItem {
   value: number | "";
@@ -247,49 +286,20 @@ export function SettingsModal({ settings, onClose }: Props) {
         if (!nextOpen) onClose();
       }}
     >
-      <DialogContent
-        showCloseButton={false}
-        className="sm:max-w-[390px] gap-0 overflow-visible rounded-2xl border border-[#2f2f2f] bg-[#161616] p-0 text-[#f0f0e9] shadow-[0_24px_64px_rgba(0,0,0,0.65)] ring-0"
-      >
+      <DialogContent className="sm:max-w-[400px]">
         {settings && <SettingsForm key={settings.key} settings={settings} onClose={onClose} />}
       </DialogContent>
     </Dialog>
   );
 }
 
-function TvCheckbox({
-  checked,
-  label,
-  onChange,
-}: {
-  checked: boolean;
-  label: string;
-  onChange(next: boolean): void;
-}) {
+function LineWaveIcon() {
   return (
-    <label className="relative inline-flex size-[18px] shrink-0 cursor-pointer items-center justify-center">
-      <input
-        type="checkbox"
-        data-slot="settings-input"
-        aria-label={label}
-        checked={checked}
-        onChange={event => onChange(event.target.checked)}
-        className="peer sr-only"
-      />
-      <span className="inline-flex size-[18px] items-center justify-center rounded-[4px] border border-[#5a5a5a] bg-transparent text-[#111] transition-colors peer-checked:border-[#f0f0f0] peer-checked:bg-[#f0f0f0] peer-focus-visible:ring-2 peer-focus-visible:ring-ring">
-        {checked && <Check size={13} strokeWidth={3} aria-hidden="true" />}
-      </span>
-    </label>
-  );
-}
-
-function SquigglyIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
       <path
         d="M1.5 9.5L5.2 5.2L10.3 10.8L14.5 6"
         stroke="currentColor"
-        strokeWidth="1.4"
+        strokeWidth="1.5"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -297,103 +307,10 @@ function SquigglyIcon() {
   );
 }
 
-function ThicknessPicker({
-  width,
-  color,
-  open,
-  label,
-  onToggle,
-  onClose,
-  onSelect,
-}: {
-  width: LineThickness;
-  color: string;
-  open: boolean;
-  label: string;
-  onToggle(): void;
-  onClose(): void;
-  onSelect(next: LineThickness): void;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const handlePointerDown = (event: PointerEvent) => {
-      if (ref.current && !ref.current.contains(event.target as Node)) onClose();
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.stopPropagation();
-        onClose();
-      }
-    };
-    document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown, true);
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown, true);
-    };
-  }, [open, onClose]);
-
-  return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        data-slot="settings-thickness"
-        aria-label={`${label} line thickness`}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        title="Line thickness"
-        onClick={onToggle}
-        className="inline-grid h-[34px] w-[36px] cursor-pointer place-items-center rounded-[8px] border border-[#3a3a3a] bg-transparent text-[#c8c8c8] transition-colors hover:border-[#5a5a5a] hover:text-white aria-expanded:border-[#6e6e6e] aria-expanded:text-white"
-      >
-        <SquigglyIcon />
-      </button>
-      {open && (
-        <div
-          role="menu"
-          aria-label="Line thickness"
-          className="absolute right-0 top-full z-30 mt-1.5 flex w-[124px] flex-col gap-0.5 rounded-[10px] border border-[#3a3a3a] bg-[#1e1e1e] p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.65)]"
-        >
-          {THICKNESS_OPTIONS.map(option => {
-            const active = option === width;
-            return (
-              <button
-                key={option}
-                type="button"
-                role="menuitemradio"
-                data-slot="settings-thickness-option"
-                aria-checked={active}
-                onClick={() => {
-                  onSelect(option);
-                  onClose();
-                }}
-                className={`flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-[6px] px-2.5 text-xs tabular-nums transition-colors ${
-                  active
-                    ? "bg-[#303030] text-white"
-                    : "text-[#c8c8c8] hover:bg-[#282828] hover:text-white"
-                }`}
-              >
-                <span
-                  className="flex-1 rounded-full"
-                  style={{ height: `${option}px`, backgroundColor: color }}
-                />
-                <span>{option}px</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
-
 function SettingsForm({ settings, onClose }: { settings: SettingsSchema; onClose(): void }) {
   const [draft, setDraft] = useState<SettingsValues>(settings.values);
   const [activeTab, setActiveTab] = useState(settings.tabs[0]?.id ?? "");
-  const [openThickness, setOpenThickness] = useState<number | null>(null);
   const [error, setError] = useState("");
-  const currentTab = settings.tabs.find(tab => tab.id === activeTab) ?? settings.tabs[0];
   const hasFields = settings.tabs.some(tab => tab.fields.length > 0);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -413,364 +330,396 @@ function SettingsForm({ settings, onClose }: { settings: SettingsSchema; onClose
   }
 
   return (
-    <form className="flex flex-col" onSubmit={handleSubmit}>
-      {/* Header */}
-      <div className="flex items-center justify-between px-5 pt-5 pb-3.5">
-        <DialogTitle className="text-[19px] font-semibold tracking-[-0.015em] text-[#f0f0f0]">
-          {settings.title}
-        </DialogTitle>
+    <form className="flex flex-col gap-5" onSubmit={handleSubmit}>
+      <DialogHeader>
+        <DialogTitle>{settings.title}</DialogTitle>
         <DialogDescription className="sr-only">{settings.description}</DialogDescription>
-        <button
-          type="button"
-          data-slot="settings-close"
-          aria-label="Close"
-          onClick={onClose}
-          className="inline-grid size-7 cursor-pointer place-items-center rounded-md border-0 bg-transparent text-[#b8b8b8] transition-colors hover:bg-[#2a2a2a] hover:text-white"
-        >
-          <X size={18} strokeWidth={1.6} aria-hidden="true" />
-        </button>
-      </div>
+      </DialogHeader>
 
-      {/* Tabs */}
-      <div className="px-5">
-        <div role="tablist" className="flex items-center gap-6 border-b border-[#3a3a3a]">
-          {settings.tabs.map(tab => {
-            const selected = tab.id === currentTab?.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                data-slot="settings-tab"
-                aria-selected={selected}
-                onClick={() => {
-                  setOpenThickness(null);
-                  setActiveTab(tab.id);
-                }}
-                className={`relative -mb-[1px] cursor-pointer border-0 bg-transparent pb-2.5 text-[14px] font-semibold transition-colors ${
-                  selected ? "text-[#f0f0f0]" : "text-[#a3a3a3] hover:text-[#dcdcdc]"
-                }`}
-              >
-                {tab.label}
-                {selected && (
-                  <span
-                    className="absolute inset-x-0 bottom-[-1px] h-[3px] rounded-full bg-[#f0f0f0]"
-                    aria-hidden="true"
-                  />
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <Tabs
+        value={activeTab}
+        onValueChange={next => setActiveTab(String(next))}
+        className="gap-0"
+      >
+        <TabsList variant="line" className="gap-4 p-0">
+          {settings.tabs.map(tab => (
+            <TabsTrigger key={tab.id} value={tab.id} className="px-0">
+              {tab.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <Separator className="mt-[3px] mb-4" />
 
-      {/* Body */}
-      <div className="flex min-h-[168px] flex-col gap-3.5 px-5 py-5">
-        {currentTab && currentTab.fields.length > 0 ? (
-          currentTab.fields.map(field => {
-            if (field.kind === "toggle") {
-              return (
-                <label
-                  key={field.key}
-                  className="flex cursor-pointer items-start gap-3"
-                >
-                  <span className="mt-0.5">
-                    <TvCheckbox
-                      checked={Boolean(draft[field.key])}
-                      label={field.label}
-                      onChange={checked =>
-                        setDraft(current => ({ ...current, [field.key]: checked }))
-                      }
-                    />
-                  </span>
-                  <div className="flex flex-col gap-1">
-                    <span className="text-[14px] font-medium text-[#e6e6e6]">{field.label}</span>
-                    {field.description && (
-                      <p className="text-xs leading-relaxed text-[#9a9a9a]">
-                        {field.description}
-                      </p>
-                    )}
-                  </div>
-                </label>
-              );
-            }
-
-            if (field.kind === "number-list") {
-              const items = Array.isArray(draft[field.key]) ? (draft[field.key] as LineStyleItem[]) : [];
-              return (
-                <div key={field.key} className="flex flex-col gap-3">
-                  {items.map((item, index) => (
-                    <div key={index} className="flex items-center justify-between gap-4">
-                      <span className="text-[14px] text-[#e6e6e6] tabular-nums">
-                        {item.value === "" ? `${field.itemLabel} ${index + 1}` : item.value}
-                      </span>
-                      <div className="relative w-[112px]">
-                        <input
-                          data-slot="settings-input"
-                          type="number"
-                          aria-label={`${field.itemLabel} ${index + 1} length`}
-                          className="h-[34px] w-full rounded-[8px] border border-[#3a3a3a] bg-transparent pl-3 pr-8 text-[14px] text-[#f0f0f0] tabular-nums outline-none transition-colors hover:border-[#555] focus:border-[#787878] [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                          value={item.value === "" ? "" : String(item.value)}
-                          min={field.min}
-                          max={field.max}
-                          step={field.step ?? 1}
-                          required
-                          onChange={event => {
-                            setError("");
-                            const nextValue = event.target.value === "" ? "" : Number(event.target.value);
-                            setDraft(current => {
-                              const list = Array.isArray(current[field.key]) ? [...(current[field.key] as LineStyleItem[])] : [];
-                              list[index] = { ...list[index], value: nextValue };
-                              return { ...current, [field.key]: list };
-                            });
-                          }}
+        {settings.tabs.map(tab => (
+          <TabsContent key={tab.id} value={tab.id} className="min-h-[140px]">
+            {tab.fields.length > 0 ? (
+              <FieldGroup className="gap-3.5">
+                {tab.fields.map(field => {
+                  if (field.kind === "toggle") {
+                    const id = `${settings.key}-${field.key}`;
+                    return (
+                      <Field key={field.key} orientation="horizontal">
+                        <Checkbox
+                          id={id}
+                          checked={Boolean(draft[field.key])}
+                          onCheckedChange={checked =>
+                            setDraft(current => ({
+                              ...current,
+                              [field.key]: Boolean(checked),
+                            }))
+                          }
                         />
-                        <button
+                        <FieldContent>
+                          <FieldLabel htmlFor={id}>{field.label}</FieldLabel>
+                          {field.description && (
+                            <FieldDescription>{field.description}</FieldDescription>
+                          )}
+                        </FieldContent>
+                      </Field>
+                    );
+                  }
+
+                  if (field.kind === "number-list") {
+                    const items = Array.isArray(draft[field.key])
+                      ? (draft[field.key] as LineStyleItem[])
+                      : [];
+                    return (
+                      <div key={field.key} className="flex flex-col gap-3">
+                        {items.map((item, index) => {
+                          const id = `${settings.key}-${field.key}-${index}`;
+                          const rowLabel =
+                            item.value === ""
+                              ? `${field.itemLabel} ${index + 1}`
+                              : String(item.value);
+                          return (
+                            <Field key={index} orientation="horizontal" className="justify-between">
+                              <FieldLabel htmlFor={id} className="tabular-nums font-normal">
+                                {rowLabel}
+                              </FieldLabel>
+                              <InputGroup className="w-28">
+                                <InputGroupInput
+                                  id={id}
+                                  type="number"
+                                  className={NUMBER_INPUT_CLASS}
+                                  value={item.value === "" ? "" : String(item.value)}
+                                  min={field.min}
+                                  max={field.max}
+                                  step={field.step ?? 1}
+                                  required
+                                  onChange={event => {
+                                    setError("");
+                                    const nextValue =
+                                      event.target.value === ""
+                                        ? ""
+                                        : Number(event.target.value);
+                                    setDraft(current => {
+                                      const list = Array.isArray(current[field.key])
+                                        ? [...(current[field.key] as LineStyleItem[])]
+                                        : [];
+                                      list[index] = { ...list[index], value: nextValue };
+                                      return { ...current, [field.key]: list };
+                                    });
+                                  }}
+                                />
+                                <InputGroupAddon align="inline-end">
+                                  <InputGroupButton
+                                    size="icon-xs"
+                                    aria-label={`Remove ${field.itemLabel} ${index + 1}`}
+                                    title={`Remove ${field.itemLabel} ${index + 1}`}
+                                    onClick={() => {
+                                      setError("");
+                                      setDraft(current => {
+                                        const list = Array.isArray(current[field.key])
+                                          ? (current[field.key] as LineStyleItem[])
+                                          : [];
+                                        return {
+                                          ...current,
+                                          [field.key]: list.filter((_, i) => i !== index),
+                                        };
+                                      });
+                                    }}
+                                  >
+                                    <XIcon />
+                                  </InputGroupButton>
+                                </InputGroupAddon>
+                              </InputGroup>
+                            </Field>
+                          );
+                        })}
+                        <Button
                           type="button"
-                          data-slot="settings-remove"
-                          aria-label={`Remove ${field.itemLabel} ${index + 1}`}
-                          title={`Remove ${field.itemLabel} ${index + 1}`}
+                          variant="outline"
+                          className="w-28 self-end"
                           onClick={() => {
                             setError("");
                             setDraft(current => {
-                              const list = Array.isArray(current[field.key]) ? (current[field.key] as LineStyleItem[]) : [];
+                              const list = Array.isArray(current[field.key])
+                                ? (current[field.key] as LineStyleItem[])
+                                : [];
                               return {
                                 ...current,
-                                [field.key]: list.filter((_, i) => i !== index),
+                                [field.key]: [
+                                  ...list,
+                                  {
+                                    value: field.defaultValue,
+                                    color: field.defaultColor(list.length),
+                                    width: 1,
+                                    visible: true,
+                                  },
+                                ],
                               };
                             });
                           }}
-                          className="absolute right-2 top-1/2 inline-grid size-5 -translate-y-1/2 cursor-pointer place-items-center rounded border-0 bg-transparent text-[#8c8c8c] transition-colors hover:bg-[#2a2a2a] hover:text-white"
                         >
-                          <X size={13} aria-hidden="true" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                  <button
-                    type="button"
-                    data-slot="settings-add"
-                    onClick={() => {
-                      setError("");
-                      setDraft(current => {
-                        const list = Array.isArray(current[field.key]) ? (current[field.key] as LineStyleItem[]) : [];
-                        return {
-                          ...current,
-                          [field.key]: [
-                            ...list,
-                            {
-                              value: field.defaultValue,
-                              color: field.defaultColor(list.length),
-                              width: 1,
-                              visible: true,
-                            },
-                          ],
-                        };
-                      });
-                    }}
-                    className="mt-0.5 inline-flex h-[32px] w-[112px] cursor-pointer items-center justify-center gap-1.5 self-end rounded-[8px] border border-[#3a3a3a] bg-transparent px-3 text-[13px] font-medium text-[#d4d4d4] transition-colors hover:border-[#5a5a5a] hover:bg-[#242424] hover:text-white"
-                  >
-                    Add
-                    <Plus size={14} aria-hidden="true" />
-                  </button>
-                </div>
-              );
-            }
-
-            if (field.kind === "style-list") {
-              const items = Array.isArray(draft[field.key]) ? (draft[field.key] as LineStyleItem[]) : [];
-              return (
-                <div key={field.key} className="flex flex-col gap-3">
-                  {items.map((item, index) => {
-                    const rowLabel = item.value === "" ? `${field.itemLabel} ${index + 1}` : String(item.value);
-                    return (
-                      <div key={index} className="grid grid-cols-[84px_auto_auto] items-center gap-2.5">
-                        <div className="flex items-center gap-2.5">
-                          <TvCheckbox
-                            checked={item.visible}
-                            label={`Show ${rowLabel}`}
-                            onChange={visible => {
-                              setDraft(current => {
-                                const list = Array.isArray(current[field.key]) ? [...(current[field.key] as LineStyleItem[])] : [];
-                                list[index] = { ...list[index], visible };
-                                return { ...current, [field.key]: list };
-                              });
-                            }}
-                          />
-                          <span className="text-[14px] text-[#e6e6e6] tabular-nums">{rowLabel}</span>
-                        </div>
-
-                        {/* Color swatch + line thickness preview */}
-                        <label
-                          title={`Pick color for ${rowLabel}`}
-                          className="relative inline-flex h-[34px] w-[88px] cursor-pointer items-center gap-2.5 rounded-[8px] border border-[#3a3a3a] bg-transparent pl-[5px] pr-2.5 transition-colors hover:border-[#5a5a5a] focus-within:border-[#787878]"
-                        >
-                          <span
-                            className="size-[22px] shrink-0 rounded-[5px]"
-                            style={{ backgroundColor: item.color }}
-                            aria-hidden="true"
-                          />
-                          <span
-                            className="flex-1 rounded-full"
-                            style={{ height: `${item.width}px`, backgroundColor: item.color }}
-                            aria-hidden="true"
-                          />
-                          <input
-                            type="color"
-                            data-slot="settings-input"
-                            aria-label={`${rowLabel} color`}
-                            value={item.color}
-                            onChange={event => {
-                              const nextColor = event.target.value;
-                              setDraft(current => {
-                                const list = Array.isArray(current[field.key]) ? [...(current[field.key] as LineStyleItem[])] : [];
-                                list[index] = { ...list[index], color: nextColor };
-                                return { ...current, [field.key]: list };
-                              });
-                            }}
-                            className="absolute inset-0 size-full cursor-pointer opacity-0"
-                          />
-                        </label>
-
-                        {/* Line thickness selector */}
-                        <ThicknessPicker
-                          width={item.width}
-                          color={item.color}
-                          label={rowLabel}
-                          open={openThickness === index}
-                          onToggle={() => setOpenThickness(current => (current === index ? null : index))}
-                          onClose={() => setOpenThickness(null)}
-                          onSelect={width => {
-                            setDraft(current => {
-                              const list = Array.isArray(current[field.key]) ? [...(current[field.key] as LineStyleItem[])] : [];
-                              list[index] = { ...list[index], width };
-                              return { ...current, [field.key]: list };
-                            });
-                          }}
-                        />
+                          Add
+                          <PlusIcon data-icon="inline-end" />
+                        </Button>
                       </div>
                     );
-                  })}
-                  {items.length === 0 && (
-                    <p className="text-[13px] text-[#9a9a9a]">
-                      Add a length in the Inputs tab to style it.
-                    </p>
-                  )}
-                </div>
-              );
-            }
+                  }
 
-            if (field.kind === "select") {
-              return (
-                <div key={field.key} className="flex items-center justify-between gap-4">
-                  <span className="text-[14px] text-[#e6e6e6]">{field.label}</span>
-                  <select
-                    data-slot="settings-input"
-                    className="h-[34px] rounded-[8px] border border-[#3a3a3a] bg-[#161616] px-2.5 text-[14px] text-[#f0f0f0] outline-none hover:border-[#555] focus:border-[#787878]"
-                    value={String(draft[field.key] ?? "")}
-                    onChange={event => {
-                      setError("");
-                      setDraft(current => ({
-                        ...current,
-                        [field.key]: event.target.value,
-                      }));
-                    }}
-                  >
-                    {Object.entries(field.options).map(([value, label]) => (
-                      <option key={value} value={value}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              );
-            }
+                  if (field.kind === "style-list") {
+                    const items = Array.isArray(draft[field.key])
+                      ? (draft[field.key] as LineStyleItem[])
+                      : [];
+                    return (
+                      <div key={field.key} className="flex flex-col gap-3">
+                        {items.map((item, index) => {
+                          const id = `${settings.key}-${field.key}-visible-${index}`;
+                          const rowLabel =
+                            item.value === ""
+                              ? `${field.itemLabel} ${index + 1}`
+                              : String(item.value);
+                          return (
+                            <div
+                              key={index}
+                              className="grid grid-cols-[84px_auto_auto] items-center gap-2.5"
+                            >
+                              <Field orientation="horizontal" className="w-auto gap-2.5">
+                                <Checkbox
+                                  id={id}
+                                  checked={item.visible}
+                                  onCheckedChange={checked => {
+                                    setDraft(current => {
+                                      const list = Array.isArray(current[field.key])
+                                        ? [...(current[field.key] as LineStyleItem[])]
+                                        : [];
+                                      list[index] = { ...list[index], visible: Boolean(checked) };
+                                      return { ...current, [field.key]: list };
+                                    });
+                                  }}
+                                />
+                                <FieldLabel htmlFor={id} className="tabular-nums font-normal">
+                                  {rowLabel}
+                                </FieldLabel>
+                              </Field>
 
-            return (
-              <div key={field.key} className="flex items-center justify-between gap-4">
-                <span className="text-[14px] text-[#e6e6e6]">{field.label}</span>
-                <input
-                  data-slot="settings-input"
-                  type="number"
-                  className="h-[34px] w-[112px] rounded-[8px] border border-[#3a3a3a] bg-transparent px-3 text-[14px] text-[#f0f0f0] tabular-nums outline-none transition-colors hover:border-[#555] focus:border-[#787878] [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                  value={draft[field.key] === undefined ? "" : String(draft[field.key])}
-                  min={field.min}
-                  max={field.max}
-                  step={field.step ?? 1}
-                  required
-                  onChange={event => {
-                    setError("");
-                    setDraft(current => ({
-                      ...current,
-                      [field.key]: event.target.value === "" ? "" : Number(event.target.value),
+                              <label
+                                title={`Pick color for ${rowLabel}`}
+                                className="relative inline-flex h-8 w-22 cursor-pointer items-center gap-2.5 rounded-xl border border-input bg-input/30 pr-2.5 pl-1.5 transition-colors hover:bg-input/50 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30"
+                              >
+                                <span
+                                  className="size-5 shrink-0 rounded-md ring-1 ring-inset ring-foreground/20"
+                                  style={{ backgroundColor: item.color }}
+                                  aria-hidden="true"
+                                />
+                                <span
+                                  className="flex-1 rounded-full"
+                                  style={{ height: `${item.width}px`, backgroundColor: item.color }}
+                                  aria-hidden="true"
+                                />
+                                <input
+                                  type="color"
+                                  data-slot="settings-color-input"
+                                  aria-label={`${rowLabel} color`}
+                                  value={item.color}
+                                  onChange={event => {
+                                    const nextColor = event.target.value;
+                                    setDraft(current => {
+                                      const list = Array.isArray(current[field.key])
+                                        ? [...(current[field.key] as LineStyleItem[])]
+                                        : [];
+                                      list[index] = { ...list[index], color: nextColor };
+                                      return { ...current, [field.key]: list };
+                                    });
+                                  }}
+                                  className="absolute inset-0 size-full cursor-pointer opacity-0"
+                                />
+                              </label>
+
+                              <DropdownMenu>
+                                <DropdownMenuTrigger
+                                  render={
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="icon"
+                                      aria-label={`${rowLabel} line thickness`}
+                                      title="Line thickness"
+                                    />
+                                  }
+                                >
+                                  <LineWaveIcon />
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-32 bg-secondary ring-border">
+                                  <DropdownMenuGroup>
+                                    <DropdownMenuRadioGroup
+                                      value={String(item.width)}
+                                      onValueChange={value => {
+                                        const nextWidth = Number(value) as LineThickness;
+                                        setDraft(current => {
+                                          const list = Array.isArray(current[field.key])
+                                            ? [...(current[field.key] as LineStyleItem[])]
+                                            : [];
+                                          list[index] = { ...list[index], width: nextWidth };
+                                          return { ...current, [field.key]: list };
+                                        });
+                                      }}
+                                    >
+                                      {THICKNESS_OPTIONS.map(option => (
+                                        <DropdownMenuRadioItem key={option} value={String(option)}>
+                                          <span
+                                            className="w-10 rounded-full"
+                                            style={{
+                                              height: `${option}px`,
+                                              backgroundColor: item.color,
+                                            }}
+                                            aria-hidden="true"
+                                          />
+                                          <span className="tabular-nums">{option}px</span>
+                                        </DropdownMenuRadioItem>
+                                      ))}
+                                    </DropdownMenuRadioGroup>
+                                  </DropdownMenuGroup>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </div>
+                          );
+                        })}
+                        {items.length === 0 && (
+                          <p className="text-sm text-muted-foreground">
+                            Add a length in the Inputs tab to style it.
+                          </p>
+                        )}
+                      </div>
+                    );
+                  }
+
+                  if (field.kind === "select") {
+                    const id = `${settings.key}-${field.key}`;
+                    const selectItems = Object.entries(field.options).map(([value, label]) => ({
+                      value,
+                      label,
                     }));
-                  }}
-                />
-              </div>
-            );
-          })
-        ) : (
-          <p className="text-[13px] text-[#9a9a9a]">
-            {settings.emptyMessage ?? "No configurable settings."}
-          </p>
-        )}
+                    return (
+                      <Field key={field.key} orientation="horizontal" className="justify-between">
+                        <FieldLabel htmlFor={id} className="font-normal">
+                          {field.label}
+                        </FieldLabel>
+                        <Select
+                          items={selectItems}
+                          value={String(draft[field.key] ?? "")}
+                          onValueChange={value => {
+                            if (value == null) return;
+                            setError("");
+                            setDraft(current => ({
+                              ...current,
+                              [field.key]: String(value),
+                            }));
+                          }}
+                        >
+                          <SelectTrigger id={id} className="w-40">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent alignItemWithTrigger={false} className="bg-secondary ring-border">
+                            <SelectGroup>
+                              {selectItems.map(item => (
+                                <SelectItem key={item.value} value={item.value}>
+                                  {item.label}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      </Field>
+                    );
+                  }
 
-        {error && (
-          <p className="text-xs text-destructive" role="alert">
-            {error}
-          </p>
-        )}
-      </div>
+                  const id = `${settings.key}-${field.key}`;
+                  return (
+                    <Field
+                      key={field.key}
+                      orientation="horizontal"
+                      className="justify-between"
+                      data-invalid={Boolean(error) || undefined}
+                    >
+                      <FieldLabel htmlFor={id} className="font-normal">
+                        {field.label}
+                      </FieldLabel>
+                      <Input
+                        id={id}
+                        type="number"
+                        className={`w-28 ${NUMBER_INPUT_CLASS}`}
+                        aria-invalid={Boolean(error) || undefined}
+                        value={draft[field.key] === undefined ? "" : String(draft[field.key])}
+                        min={field.min}
+                        max={field.max}
+                        step={field.step ?? 1}
+                        required
+                        onChange={event => {
+                          setError("");
+                          setDraft(current => ({
+                            ...current,
+                            [field.key]:
+                              event.target.value === "" ? "" : Number(event.target.value),
+                          }));
+                        }}
+                      />
+                    </Field>
+                  );
+                })}
+              </FieldGroup>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                {settings.emptyMessage ?? "No configurable settings."}
+              </p>
+            )}
+          </TabsContent>
+        ))}
 
-      {/* Footer */}
-      <div className="flex items-center justify-between px-5 pb-5 pt-2">
+        {error && <FieldError className="mt-2">{error}</FieldError>}
+      </Tabs>
+
+      <DialogFooter className="sm:justify-between">
         {settings.defaults ? (
-          <button
+          <Button
             type="button"
-            data-slot="settings-defaults"
+            variant="outline"
             onClick={() => {
               setError("");
-              setOpenThickness(null);
               setDraft(settings.defaults!);
             }}
-            className="inline-flex h-[36px] cursor-pointer items-center rounded-[10px] border border-[#3a3a3a] bg-transparent px-3.5 text-[14px] font-medium text-[#d4d4d4] transition-colors hover:border-[#5a5a5a] hover:bg-[#242424] hover:text-white"
           >
             Defaults
-          </button>
+          </Button>
         ) : (
           <span />
         )}
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           {hasFields ? (
             <>
-              <button
-                type="button"
-                data-slot="settings-cancel"
-                onClick={onClose}
-                className="inline-flex h-[36px] cursor-pointer items-center rounded-[10px] border border-[#e0e0e0] bg-transparent px-4 text-[14px] font-medium text-[#f0f0f0] transition-colors hover:bg-[#262626]"
-              >
+              <Button type="button" variant="outline" onClick={onClose}>
                 Cancel
-              </button>
-              <button
-                type="submit"
-                data-slot="settings-ok"
-                className="inline-flex h-[36px] cursor-pointer items-center rounded-[10px] border border-[#f0f0f0] bg-[#f0f0f0] px-4 text-[14px] font-semibold text-[#111111] transition-colors hover:bg-white"
-              >
-                Ok
-              </button>
+              </Button>
+              <Button type="submit">Ok</Button>
             </>
           ) : (
-            <button
-              type="button"
-              data-slot="settings-cancel"
-              onClick={onClose}
-              className="inline-flex h-[36px] cursor-pointer items-center rounded-[10px] border border-[#e0e0e0] bg-transparent px-4 text-[14px] font-medium text-[#f0f0f0] transition-colors hover:bg-[#262626]"
-            >
+            <Button type="button" variant="outline" onClick={onClose}>
               Close
-            </button>
+            </Button>
           )}
         </div>
-      </div>
+      </DialogFooter>
     </form>
   );
 }

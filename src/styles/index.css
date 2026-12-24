@@ -6,7 +6,6 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
-    --color-base: #0c0c0c;
     --color-chart: #171b1c;
     --color-surface: #1b1f20;
     --color-raised: #272d2d;
@@ -80,15 +79,15 @@
     --popover-foreground: #f0f0e9;
     --primary: #f4c36c;
     --primary-foreground: #231b10;
-    --secondary: #272d2d;
+    --secondary: #2c3332;
     --secondary-foreground: #f0f0e9;
     --muted: #272d2d;
     --muted-foreground: #aeb6b2;
-    --accent: #272d2d;
+    --accent: #2f3736;
     --accent-foreground: #f0f0e9;
     --destructive: #ef8c84;
-    --border: #323a38;
-    --input: #323a38;
+    --border: #434d4a;
+    --input: #56635f;
     --ring: #f4c36c;
     --chart-1: #73b7ed;
     --chart-2: #bba2ee;

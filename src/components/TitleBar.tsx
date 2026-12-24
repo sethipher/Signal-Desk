@@ -20,20 +20,20 @@ export function TitleBar() {
   }, []);
 
   const dot =
-    backend.status === 'running' ? 'bg-win' :
-    backend.status === 'starting' ? 'bg-warn' :
-    backend.status === 'crashed' || backend.status === 'restarting' ? 'bg-loss' :
-    'bg-dim';
+    backend.status === 'running' ? 'bg-up' :
+    backend.status === 'starting' ? 'bg-primary' :
+    backend.status === 'crashed' || backend.status === 'restarting' ? 'bg-down' :
+    'bg-muted-foreground';
 
   return (
-    <div className="titlebar-drag relative z-30 flex h-9 select-none items-center justify-between border-b border-border bg-void/95 pl-3 backdrop-blur">
+    <div className="titlebar-drag relative z-30 flex h-9 select-none items-center justify-between border-b border-border bg-background/95 pl-3 backdrop-blur">
       <div className="flex items-center gap-3">
         <div className="flex items-center gap-2">
           {/* <div className="h-5 w-5 rounded-md bg-glow" /> */}
-          <span className="font-pixel text-[10px] uppercase tracking-[0.2em] text-white/90">
+          <span className="font-sans text-[10px] uppercase tracking-[0.2em] text-white/90">
             Signal Desk
           </span>
-          <span className="rounded bg-purple-500/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-purple">
+          <span className="rounded bg-study-2/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-study-2">
             v{appVersion || '1.0.0'}
           </span>
         </div>

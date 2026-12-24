@@ -64,13 +64,13 @@ export function ChartHeader({
             {(interval === "1s" ? secondPriceDate : priceDate).format(bar.t)} UTC{barTag} | O {formatPrice(bar.o)} H {formatPrice(bar.h)} L {formatPrice(bar.l)} C {formatPrice(bar.c)} V {quantity.format(bar.v)}
           </div>
         )}
-        <span className="market-state ml-auto" data-live={live}>
+        {/* <span className="market-state ml-auto" data-live={live}>
           {mode}
-        </span>
+        </span> */}
         {active && (
           <button
             type="button"
-            className="pointer-events-auto"
+            className="pointer-events-auto ml-auto"
             disabled={Boolean(forecastDisabledReason) || forecast?.status === "running"}
             title={forecastDisabledReason}
             onClick={forecast?.status === "ready" ? onClearForecast : onRunForecast}
