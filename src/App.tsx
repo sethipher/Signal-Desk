@@ -1,24 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import engine from "../engine.js";
-import { PriceChart } from "./PriceChart";
+import { Chart } from "./components/chart/Chart";
 import { Studies } from "./Studies";
 import { ForecastSettingsModal } from "./components/ForecastSettingsModal";
-import { ForecastToolbar } from "./components/ForecastToolbar";
-import { IndicatorLegend } from "./components/IndicatorLegend";
 import { Sidebar } from "./components/SideBar";
 import { TopBar } from "./components/TopBar";
 import { useMarket } from "./useMarket";
 import { useForecast } from "./useForecast";
-import { drawingKey, emptyDrawings, formatPrice, loadWorkspace, storageKey, supportsSecondInterval } from "./model";
+import { drawingKey, emptyDrawings, loadWorkspace, storageKey, supportsSecondInterval } from "./model";
 import type { Anchor, Drawing, ForecastSettings, Interval, Layout, Pane, Source, StrategyResult, StudyTab, Tool } from "./model";
-import type { Bar } from "@shared/types";
 import { TitleBar } from "./components/TitleBar.js";
 import { ToastProvider } from "./state/ToastProvider.js";
 import { AppStateProvider } from "./state/AppStateProvider.js";
-
-const priceDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
-const secondPriceDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "medium", timeZone: "UTC" });
-const quantity = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 
 function ChartPane(
 	{
@@ -59,55 +52,21 @@ function ChartPane(
 		onOpenIndicatorSettings(): void;
 	}) {
 	const data = useMarket(pane, refresh);
-	const [hover, setHover] = useState<Bar | null>(null);
 	const [forecastVisible, setForecastVisible] = useState(true);
 	const dataset = `${pane.symbol}:${pane.interval}:${pane.source}:${refresh}`;
 	const { current: forecast, disabledReason, run, clear } = useForecast(pane, dataset, data.bars);
-	useEffect(() => setHover(null), [dataset, reset]);
 	useEffect(() => {
 		if (!forecast) setForecastVisible(true);
 	}, [forecast]);
 	const tests = useMemo(() => data.bars.length ? pane.strategies.map(study => engine.backtest(data.bars, study)) : [], [data.bars, pane.strategies]);
 	useEffect(() => onTests(index, tests), [onTests, index, tests]);
-	const latest = data.forming ?? data.bars.at(-1);
-	const bar = hover ?? latest;
-	const barTag = !bar
-		? ""
-		: data.forming?.t === bar.t
-			? " (forming)"
-			: forecast?.status === "ready" && forecastVisible && forecast.result.bars.some(item => item.t === bar.t)
-				? " (forecast)"
-				: "";
 	return (
-		<article className={`pane${active ? " active" : ""}`} aria-label={`Chart ${index + 1}`} onPointerDownCapture={activate}>
-
-			<div className="chart-title">
-				<h3>{pane.symbol}</h3>
-				{latest && <strong>{formatPrice(latest.c)}</strong>}
-				<span className="market-state" data-live={data.live}>{data.mode}</span>
-				{active && <button type="button" disabled={Boolean(disabledReason) || forecast?.status === "running"}
-					title={disabledReason} onClick={forecast?.status === "ready" ? () => { clear(); setForecastVisible(true); } : () => { setForecastVisible(true); void run(); }}>
-					{forecast?.status === "ready" ? "Clear forecast" : "Forecast"}
-				</button>}
-			</div>
-
-			<div className="readout">
-				{bar &&
-					<>
-						{
-							(pane.interval === "1s" ? secondPriceDate : priceDate).format(bar.t)
-						} UTC{barTag} | O {formatPrice(bar.o)} H {formatPrice(bar.h)} L {formatPrice(bar.l)} C {formatPrice(bar.c)} V {quantity.format(bar.v)}
-					</>
-				}
-			</div>
-
-			{data.feedback &&
-				<div className="chart-feedback" role="status">
-					{data.feedback}
-				</div>
-			}
-
-			<PriceChart
+		<article 
+			className={`pane${active ? " active" : ""} relative isolate`} 
+			aria-label={`Chart ${index + 1}`} 
+			onPointerDownCapture={activate}
+		>
+			<Chart
 				symbol={pane.symbol}
 				interval={pane.interval}
 				dataset={dataset}
@@ -122,32 +81,24 @@ function ChartPane(
 				start={start}
 				drawings={drawings}
 				onPoint={onPoint}
-				onHover={setHover}
 				onDrawingChange={onDrawingChange}
 				loadOlder={data.loadOlder}
 				historyStatus={data.historyStatus}
 				historyError={data.historyError}
-				forecast={forecast?.status === "ready" ? forecast.result : undefined}
+				live={data.live}
+				mode={data.mode}
+				feedback={data.feedback}
+				onToggleIndicator={onToggleIndicator}
+				onRemoveIndicator={onRemoveIndicator}
+				onOpenIndicatorSettings={onOpenIndicatorSettings}
+				forecast={forecast}
 				forecastVisible={forecastVisible}
+				forecastDisabledReason={disabledReason}
 				showForecastOverlay={showForecastOverlay}
-				legend={
-					<>
-						{forecast && (
-							<ForecastToolbar
-								forecast={forecast}
-								visible={forecastVisible}
-								onToggleVisible={() => setForecastVisible(current => !current)}
-								onOpenSettings={onOpenForecastSettings}
-							/>
-						)}
-						<IndicatorLegend
-							indicators={pane.indicators}
-							onToggle={onToggleIndicator}
-							onRemove={onRemoveIndicator}
-							onOpenSettings={onOpenIndicatorSettings}
-						/>
-					</>
-				}
+				onRunForecast={() => { setForecastVisible(true); void run(); }}
+				onClearForecast={() => { clear(); setForecastVisible(true); }}
+				onToggleForecastVisible={() => setForecastVisible(current => !current)}
+				onOpenForecastSettings={onOpenForecastSettings}
 			/>
 		</article>
 	);

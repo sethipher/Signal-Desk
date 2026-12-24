@@ -1,14 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 
-interface ChartLegendRowProps {
-  label: ReactNode;
-  actions?: ReactNode;
-  color?: string;
-  hidden?: boolean;
-  role?: string;
-  dataAttributes?: Record<`data-${string}`, string | boolean | undefined>;
-}
-
+// INDICATOR COMPONENT (KRONOS FORCAST, EMA, SMA, etc)
 export function ChartLegendRow({
   label,
   actions,
@@ -16,7 +8,14 @@ export function ChartLegendRow({
   hidden = false,
   role,
   dataAttributes,
-}: ChartLegendRowProps) {
+}: {
+  label: ReactNode;
+  actions?: ReactNode;
+  color?: string;
+  hidden?: boolean;
+  role?: string;
+  dataAttributes?: Record<`data-${string}`, string | boolean | undefined>;
+}) {
   const style = color
     ? ({ "--legend-color": color } as CSSProperties)
     : undefined;
@@ -30,28 +29,33 @@ export function ChartLegendRow({
       {...dataAttributes}
     >
       <div className="group/pill inline-flex items-center gap-[6px] min-w-0 px-[6px] py-[2px] -my-[2px] -ml-[6px] border border-transparent rounded-[5px] [transition:background-color_120ms_ease,border-color_120ms_ease,box-shadow_120ms_ease,transform_120ms_ease,opacity_120ms_ease] group-data-[hidden=true]/row:opacity-60 hover:bg-raised hover:border-rule hover:shadow-[0_4px_12px_#0006] hover:-translate-y-px hover:opacity-100 focus-within:bg-raised focus-within:border-rule focus-within:shadow-[0_4px_12px_#0006] focus-within:-translate-y-px focus-within:opacity-100 group-data-[hidden=true]/row:hover:opacity-85 group-data-[hidden=true]/row:focus-within:opacity-85">
-        <span className="overflow-hidden text-ellipsis whitespace-nowrap">{label}</span>
-        {actions && <div className="inline-flex items-center gap-[2px] shrink-0">{actions}</div>}
+        <span className="overflow-hidden text-ellipsis whitespace-nowrap">
+          {label}
+        </span>
+        {actions && 
+          <div className="inline-flex items-center gap-[2px] shrink-0">
+            {actions}
+          </div>
+        }
       </div>
     </div>
   );
 }
 
-interface ChartLegendActionProps {
-  label: string;
-  onClick(): void;
-  pressed?: boolean;
-  keepVisibleWhenHidden?: boolean;
-  children: ReactNode;
-}
-
+// THE ACTIONS WITHIN THAT INDICATOR (SETTINGS, HIDE, X)
 export function ChartLegendAction({
   label,
   onClick,
   pressed,
   keepVisibleWhenHidden = false,
   children,
-}: ChartLegendActionProps) {
+}: {
+  label: string;
+  onClick(): void;
+  pressed?: boolean;
+  keepVisibleWhenHidden?: boolean;
+  children: ReactNode;
+}) {
   const visibilityClasses = keepVisibleWhenHidden
     ? "group-data-[hidden=true]/row:opacity-100 group-data-[hidden=true]/row:pointer-events-auto group-data-[hidden=true]/row:scale-100"
     : "";

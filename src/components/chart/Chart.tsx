@@ -1,223 +1,29 @@
 import { useEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import { Settings, X } from "lucide-react";
 import {
   CandlestickSeries, ColorType, CrosshairMode, HistogramSeries, LineSeries, LineStyle,
   createChart, createSeriesMarkers
 } from "lightweight-charts";
 import type {
-  IChartApi, IPriceLine, IPrimitivePaneRenderer, ISeriesApi, ISeriesMarkersPluginApi,
-  ISeriesPrimitive, Logical, MouseEventParams, SeriesMarker, Time, UTCTimestamp
+  IChartApi, IPriceLine, ISeriesMarkersPluginApi,
+  Logical, MouseEventParams, SeriesMarker, Time
 } from "lightweight-charts";
-import engine from "../engine.js";
-import { cssColor, formatPrice, studyToken } from "./model";
-import type { Anchor, Drawing, Interval, StrategyResult, Study, Tool } from "./model";
-import type { ForecastResult, Bar } from "@shared/types";
+import engine from "../../../engine.js";
+import { cssColor, formatPrice, studyToken } from "../../model.js";
+import type { Anchor, Drawing, Interval, StrategyResult, Study, Tool } from "../../model.js";
+import type { Bar } from "@shared/types";
+import type { ForecastState } from "../ForecastToolbar.js";
+import { ChartHeader } from "./ChartHeader.js";
+import { ForecastOverlay, utc } from "./primitives/ForcastOverlay.js";
+import { CandleSeries, TrendOverlay, Subplot, Pixel, timeAt, DrawingHit } from "./primitives/TrendOverlay.js";
 
 
-type CandleSeries = ISeriesApi<"Candlestick">;
-type Subplot = { series: ISeriesApi<"Line"> | ISeriesApi<"Histogram">; study: Study; line: number };
-type Draft = { start: Anchor; end?: Anchor };
-type Pixel = { x: number; y: number };
-type DrawingPart = "body" | "start" | "end";
-type DrawingHit = { drawing: Drawing; part: DrawingPart };
-const utc = (milliseconds: number) => Math.floor(milliseconds / 1000) as UTCTimestamp;
 const candle = (bar: Bar) => ({ time: utc(bar.t), open: bar.o, high: bar.h, low: bar.l, close: bar.c });
 const axisTime = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short" });
 const secondAxisTime = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", dateStyle: "medium", timeStyle: "medium" });
 
-function timeAt(bars: Bar[], logical: number, step: number) {
-  const last = bars.length - 1;
-  if (logical <= 0) return bars[0].t + logical * step;
-  if (logical >= last) return bars[last].t + (logical - last) * step;
-  const i = Math.floor(logical);
-  return bars[i].t + (bars[i + 1].t - bars[i].t) * (logical - i);
-}
 
-function indexAt(bars: Bar[], time: number, step: number) {
-  const last = bars.length - 1;
-  if (time <= bars[0].t) return (time - bars[0].t) / step;
-  if (time >= bars[last].t) return last + (time - bars[last].t) / step;
-  let before = 0, after = last;
-  while (after - before > 1) {
-    const mid = Math.floor((before + after) / 2);
-    if (bars[mid].t <= time) before = mid;
-    else after = mid;
-  }
-  return before + (time - bars[before].t) / (bars[after].t - bars[before].t);
-}
-
-class TrendOverlay implements ISeriesPrimitive<Time> {
-  bars: Bar[] = [];
-  drawings: Drawing[] = [];
-  selected?: Drawing;
-  preview?: Drawing;
-  draft?: Draft;
-  step = 60000;
-  requestUpdate?: () => void;
-  private readonly renderer: IPrimitivePaneRenderer;
-  private readonly views;
-
-  constructor(private chart: IChartApi, private series: CandleSeries, color: string) {
-    this.renderer = {
-      draw: target => target.useMediaCoordinateSpace(({ context, mediaSize }) => {
-        if (!this.bars.length) return;
-        context.save();
-        context.strokeStyle = color;
-        context.fillStyle = color;
-        context.lineWidth = 1;
-        const line = (a: Pixel, b: Pixel) => {
-          context.beginPath();
-          context.moveTo(a.x, a.y);
-          context.lineTo(b.x, b.y);
-          context.stroke();
-        };
-        const dot = ({ x, y }: Pixel, radius: number) => {
-          context.beginPath();
-          context.arc(x, y, radius, 0, Math.PI * 2);
-          context.fill();
-        };
-        for (const saved of this.drawings) {
-          const selected = saved === this.selected;
-          const drawing = selected && this.preview ? this.preview : saved;
-          if (drawing.kind === "trend") {
-            const a = this.coordinates(drawing.start), b = this.coordinates(drawing.end);
-            if (!a || !b) continue;
-            context.lineWidth = selected ? 2 : 1;
-            line(a, b);
-            if (selected) { dot(a, 4); dot(b, 4); }
-          } else if (selected) {
-            const y = this.series.priceToCoordinate(drawing.price);
-            if (y === null) continue;
-            context.lineWidth = 2;
-            line({ x: 0, y }, { x: mediaSize.width, y });
-            dot({ x: mediaSize.width / 2, y }, 4);
-          }
-        }
-        if (this.draft) {
-          const start = this.coordinates(this.draft.start);
-          const end = this.draft.end && this.coordinates(this.draft.end);
-          context.lineWidth = 1;
-          if (start && end) {
-            context.setLineDash([4, 3]);
-            line(start, end);
-            context.setLineDash([]);
-          }
-          if (start) dot(start, 3);
-        }
-        context.restore();
-      })
-    };
-    this.views = [{ zOrder: () => "top" as const, renderer: () => this.renderer }];
-  }
-  paneViews() { return this.views; }
-  attached({ requestUpdate }: Parameters<NonNullable<ISeriesPrimitive<Time>["attached"]>>[0]) {
-    this.requestUpdate = requestUpdate;
-  }
-  detached() { this.requestUpdate = undefined; }
-  coordinates(point: Anchor): Pixel | undefined {
-    if (!this.bars.length) return;
-    const x = projectIndex(this.chart, indexAt(this.bars, point.t, this.step));
-    const y = this.series.priceToCoordinate(point.price);
-    if (x !== null && y !== null) return { x, y };
-  }
-
-  hit(x: number, y: number): DrawingHit | undefined {
-    const selected = this.selected;
-    if (selected?.kind === "trend") {
-      for (const part of ["start", "end"] as const) {
-        const endpoint = this.coordinates(selected[part]);
-        if (endpoint && Math.hypot(x - endpoint.x, y - endpoint.y) <= 8) return { drawing: selected, part };
-      }
-    }
-    let best: Drawing | undefined;
-    let distance = 7;
-    for (const drawing of this.drawings) {
-      let gap: number;
-      if (drawing.kind === "level") {
-        const level = this.series.priceToCoordinate(drawing.price);
-        if (level === null) continue;
-        gap = Math.abs(y - level);
-      } else {
-        const a = this.coordinates(drawing.start), b = this.coordinates(drawing.end);
-        if (!a || !b) continue;
-        const dx = b.x - a.x, dy = b.y - a.y;
-        const fraction = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1)));
-        gap = Math.hypot(x - a.x - fraction * dx, y - a.y - fraction * dy);
-      }
-      if (gap <= distance) { best = drawing; distance = gap; }
-    }
-    if (best) return { drawing: best, part: "body" };
-  }
-}
-
-function projectIndex(chart: IChartApi, index: number) {
-  const scale = chart.timeScale();
-  const before = Math.floor(index);
-  const x = scale.logicalToCoordinate(before as Logical);
-  const next = scale.logicalToCoordinate((before + 1) as Logical);
-  return x === null || next === null ? null : x + (next - x) * (index - before);
-}
-
-class ForecastOverlay implements ISeriesPrimitive<Time> {
-  bars: Bar[] = [];
-  requestUpdate?: () => void;
-  private readonly renderer: IPrimitivePaneRenderer;
-  private readonly views;
-
-  constructor(private chart: IChartApi, private color: string) {
-    this.renderer = {
-      draw: target => target.useMediaCoordinateSpace(({ context, mediaSize }) => {
-        if (!this.bars.length) return;
-        const scale = this.chart.timeScale();
-        const x0 = scale.timeToCoordinate(utc(this.bars[0].t));
-        const xLast = scale.timeToCoordinate(utc(this.bars[this.bars.length - 1].t));
-        if (x0 === null && xLast === null) return;
-        const x1 = this.bars.length > 1 ? scale.timeToCoordinate(utc(this.bars[1].t)) : null;
-        const halfBar = x0 !== null && x1 !== null ? Math.abs(x1 - x0) / 2 : scale.options().barSpacing / 2;
-        const left = x0 !== null ? x0 - halfBar : 0;
-        const right = xLast !== null ? xLast + halfBar : mediaSize.width;
-        const drawLeft = Math.max(0, left);
-        const drawRight = Math.min(mediaSize.width, right);
-        if (drawRight <= drawLeft) return;
-
-        context.save();
-        context.fillStyle = this.color + "14";
-        context.fillRect(drawLeft, 0, drawRight - drawLeft, mediaSize.height);
-
-        context.fillStyle = this.color + "80";
-        context.fillRect(drawLeft, 0, drawRight - drawLeft, 2);
-
-        if (left >= 0 && left <= mediaSize.width) {
-          const lineX = Math.round(left) + 0.5;
-          context.strokeStyle = this.color + "66";
-          context.lineWidth = 1;
-          context.setLineDash([4, 4]);
-          context.beginPath();
-          context.moveTo(lineX, 0);
-          context.lineTo(lineX, mediaSize.height);
-          context.stroke();
-          context.setLineDash([]);
-
-          if (drawRight - left >= 56) {
-            context.fillStyle = this.color + "cc";
-            context.font = '600 10px "Cascadia Mono", Consolas, monospace';
-            context.textBaseline = "top";
-            context.fillText("FORECAST", left + 6, 8);
-          }
-        }
-        context.restore();
-      })
-    };
-    this.views = [{ zOrder: () => "bottom" as const, renderer: () => this.renderer }];
-  }
-  paneViews() { return this.views; }
-  attached({ requestUpdate }: Parameters<NonNullable<ISeriesPrimitive<Time>["attached"]>>[0]) {
-    this.requestUpdate = requestUpdate;
-  }
-  detached() { this.requestUpdate = undefined; }
-}
-
-interface Props {
+interface ChartProps {
   symbol: string; 
   interval: Interval; 
   dataset: string; 
@@ -232,15 +38,24 @@ interface Props {
   active: boolean; 
   drawings: Drawing[]; 
   onPoint: (anchor: Anchor) => void; 
-  onHover: (bar: Bar | null) => void;
   onDrawingChange: (drawing: Drawing, replacement?: Drawing) => void;
   loadOlder?: () => void; 
   historyStatus?: string; 
   historyError?: boolean;
-  forecast?: ForecastResult;
+  live: boolean;
+  mode: string;
+  feedback?: string;
+  onToggleIndicator: (indicatorIndex: number) => void;
+  onRemoveIndicator: (indicatorIndex: number) => void;
+  onOpenIndicatorSettings: () => void;
+  forecast?: ForecastState;
   forecastVisible?: boolean;
+  forecastDisabledReason?: string;
   showForecastOverlay?: boolean;
-  legend?: ReactNode;
+  onRunForecast: () => void;
+  onClearForecast: () => void;
+  onToggleForecastVisible: () => void;
+  onOpenForecastSettings: () => void;
 }
 interface ChartInstance {
   chart: IChartApi; 
@@ -267,18 +82,26 @@ function scrollToLatest(chart: IChartApi, count: number) {
   chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, count - 78), to: count + 7 });
 }
 
-export function PriceChart(props: Props) {
+export function Chart(props: ChartProps) {
   const container = useRef<HTMLDivElement>(null);
+  const toolbar = useRef<HTMLDivElement>(null);
   const instance = useRef<ChartInstance | null>(null);
   const latest = useRef(props);
   const [selected, setSelected] = useState<Drawing>();
+  const [hover, setHover] = useState<Bar | null>(null);
   latest.current = props;
+  const forecastResult = props.forecast?.status === "ready" ? props.forecast.result : undefined;
+  const forecastVisible = props.forecastVisible !== false;
 
+  useEffect(() => setHover(null), [props.dataset, props.reset]);
+
+  // Initialize the chart and event handlers once; tear them down on unmount.
   useEffect(() => {
     const host = container.current;
     if (!host) return;
     const up = cssColor("--up"), down = cssColor("--down"), grid = cssColor("--grid"), rule = cssColor("--rule");
     const forecastUp = cssColor("--study-1"), forecastDown = cssColor("--study-5"), forecastAccent = cssColor("--study-2");
+    
     const chart = createChart(host, {
       autoSize: true,
       layout: {
@@ -311,10 +134,54 @@ export function PriceChart(props: Props) {
     const trends = new TrendOverlay(chart, candles, cssColor("--primary"));
     candles.attachPrimitive(trends);
     const scale = chart.timeScale();
+    const updateToolbar = () => {
+      const el = toolbar.current;
+      if (!el) return;
+      const active = trends.preview ?? trends.selected;
+      if (!active || !latest.current.active || latest.current.tool !== "pan" || !state.displayed.length) {
+        if (el.dataset.pos !== "hidden") {
+          el.style.visibility = "hidden";
+          el.style.pointerEvents = "none";
+          el.dataset.pos = "hidden";
+        }
+        return;
+      }
+      const { width, height } = chart.paneSize(0);
+      let anchorPoint: Pixel | undefined;
+      if (active.kind === "level") {
+        const y = candles.priceToCoordinate(active.price);
+        if (y !== null) anchorPoint = { x: width / 2, y };
+      } else {
+        const a = trends.coordinates(active.start);
+        const b = trends.coordinates(active.end);
+        if (a && b) anchorPoint = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      }
+      if (!anchorPoint || anchorPoint.y < -4 || anchorPoint.y > height + 4) {
+        if (el.dataset.pos !== "hidden") {
+          el.style.visibility = "hidden";
+          el.style.pointerEvents = "none";
+          el.dataset.pos = "hidden";
+        }
+        return;
+      }
+      const half = 30;
+      const x = Math.round(Math.max(8 + half, Math.min(width - 8 - half, anchorPoint.x)));
+      const below = anchorPoint.y + 12;
+      const y = Math.round(below + 30 > height - 4 ? Math.max(4, anchorPoint.y - 40) : below);
+      const pos = `${x},${y}`;
+      if (el.dataset.pos !== pos) {
+        el.style.transform = `translate3d(${x}px, ${y}px, 0) translateX(-50%)`;
+        el.style.visibility = "visible";
+        el.style.pointerEvents = "auto";
+        el.dataset.pos = pos;
+      }
+    };
+    trends.onDraw = updateToolbar;
     const select = (drawing?: Drawing) => {
       trends.selected = drawing;
       setSelected(drawing);
       trends.requestUpdate?.();
+      updateToolbar();
     };
     const insidePane = (x: number, y: number) => {
       const { width, height } = chart.paneSize(0);
@@ -335,12 +202,12 @@ export function PriceChart(props: Props) {
       const i = event.logical;
       const hovered = bar && i !== undefined && data ? data[i] ?? null : null;
       if (hovered) {
-        latest.current.onHover(hovered);
+        setHover(hovered);
       } else {
         const forecastBar = instance.current?.forecastVisible && event.seriesData.get(forecast) && event.time !== undefined
           ? instance.current?.forecastBars.find(item => utc(item.t) === event.time) ?? null
           : null;
-        latest.current.onHover(forecastBar);
+        setHover(forecastBar);
       }
       if (latest.current.start) {
         const end = event.point && event.paneIndex === 0 ? point(event.point.x, event.point.y) : undefined;
@@ -474,6 +341,7 @@ export function PriceChart(props: Props) {
     };
   }, []);
 
+  // Sync candle data and preserve the visible range across data and dataset changes.
   useEffect(() => {
     const state = instance.current;
     if (!state) return;
@@ -503,23 +371,23 @@ export function PriceChart(props: Props) {
   }, [props.bars, props.dataset, props.historyReady, props.interval]);
 
   const anchor = props.bars.at(-1);
+  // Update the forecast series and overlay, clearing them when the anchor expires.
   useEffect(() => {
     const state = instance.current;
-    if (!state || (!props.forecast && !state.forecastBars.length)) return;
+    if (!state || (!forecastResult && !state.forecastBars.length)) return;
     const scale = state.chart.timeScale();
     const range = scale.getVisibleLogicalRange();
-    const forecast = props.forecast;
-    if (forecast && anchor?.t === forecast.anchorTime) {
-      const visible = props.forecastVisible !== false;
-      state.forecastBars = forecast.bars;
+    if (forecastResult && anchor?.t === forecastResult.anchorTime) {
+      const visible = forecastVisible;
+      state.forecastBars = forecastResult.bars;
       state.forecastVisible = visible;
       state.forecast.applyOptions({ visible });
-      state.forecastOverlay.bars = visible && props.showForecastOverlay !== false ? forecast.bars : [];
-      state.forecast.setData(forecast.bars.map(candle));
+      state.forecastOverlay.bars = visible && props.showForecastOverlay !== false ? forecastResult.bars : [];
+      state.forecast.setData(forecastResult.bars.map(candle));
       state.forecastOverlay.requestUpdate?.();
       // Keep the view where it is when panned back. Reveal the full projection at the live edge.
       if (visible && range && range.to >= state.displayed.length - 1) {
-        scale.setVisibleLogicalRange({ from: range.from, to: Math.max(range.to, props.bars.length + forecast.bars.length) });
+        scale.setVisibleLogicalRange({ from: range.from, to: Math.max(range.to, props.bars.length + forecastResult.bars.length) });
         return;
       }
     } else {
@@ -529,19 +397,20 @@ export function PriceChart(props: Props) {
       state.forecastOverlay.requestUpdate?.();
     }
     if (range) scale.setVisibleLogicalRange(range);
-  }, [props.forecast, anchor?.t]);
+  }, [forecastResult, anchor?.t]);
 
+  // Toggle forecast visibility and overlay rendering.
   useEffect(() => {
     const state = instance.current;
     if (!state) return;
-    const visible = props.forecastVisible !== false;
-    const active = props.forecast && anchor?.t === props.forecast.anchorTime;
-    state.forecastVisible = visible;
-    state.forecast.applyOptions({ visible });
-    state.forecastOverlay.bars = active && visible && props.showForecastOverlay !== false ? props.forecast!.bars : [];
+    const active = forecastResult && anchor?.t === forecastResult.anchorTime;
+    state.forecastVisible = forecastVisible;
+    state.forecast.applyOptions({ visible: forecastVisible });
+    state.forecastOverlay.bars = active && forecastVisible && props.showForecastOverlay !== false ? forecastResult.bars : [];
     state.forecastOverlay.requestUpdate?.();
-  }, [props.forecast, props.forecastVisible, props.showForecastOverlay, anchor?.t]);
+  }, [forecastResult, forecastVisible, props.showForecastOverlay, anchor?.t]);
 
+  // Rebuild indicator series and panes after the indicator configuration changes.
   useEffect(() => {
     const state = instance.current;
     if (!state) return;
@@ -573,6 +442,7 @@ export function PriceChart(props: Props) {
     for (const [i, pane] of state.chart.panes().entries()) pane.setStretchFactor(i === 0 ? 5 : 1);
   }, [props.indicators]);
 
+  // Calculate and set indicator data for the current bars.
   useEffect(() => {
     const state = instance.current;
     if (!state) return;
@@ -589,6 +459,7 @@ export function PriceChart(props: Props) {
     }
   }, [props.indicators, props.bars]);
 
+  // Update the live candle and volume data as the in-progress bar changes.
   useEffect(() => {
     const state = instance.current;
     const bar = props.forming;
@@ -603,6 +474,7 @@ export function PriceChart(props: Props) {
     }
   }, [props.forming, props.bars, props.indicators]);
 
+  // Initialize or restore the visible range and refresh trend overlay geometry.
   useEffect(() => {
     const state = instance.current;
     if (!state) return;
@@ -619,10 +491,12 @@ export function PriceChart(props: Props) {
     state.trends.requestUpdate?.();
   }, [props.bars, props.dataset, props.historyReady, props.interval]);
 
+  // Configure time-axis labels for the selected interval.
   useEffect(() => {
     instance.current?.chart.timeScale().applyOptions({ timeVisible: props.interval !== "1D", secondsVisible: props.interval === "1s" });
   }, [props.interval]);
 
+  // Add backtest entry and exit markers to the candle series.
   useEffect(() => {
     const state = instance.current;
     if (!state) return;
@@ -637,6 +511,7 @@ export function PriceChart(props: Props) {
     state.markerLayer.setMarkers(markers.sort((a, b) => Number(a.time) - Number(b.time)));
   }, [props.bars, props.tests]);
 
+  // Sync price-level and trend drawings with the chart.
   useEffect(() => {
     const state = instance.current;
     if (!state) return;
@@ -659,11 +534,13 @@ export function PriceChart(props: Props) {
     state.trends.requestUpdate?.();
   }, [props.drawings]);
 
+  // Scroll to the latest bar when the reset signal changes.
   useEffect(() => {
     const state = instance.current;
     if (state) scrollToLatest(state.chart, state.displayed.length);
   }, [props.reset]);
 
+  // Update the draft trend and switch scroll behavior for pan mode.
   useEffect(() => {
     const state = instance.current;
     if (!state) return;
@@ -672,31 +549,98 @@ export function PriceChart(props: Props) {
     state.chart.applyOptions({ handleScroll: { pressedMouseMove: props.tool === "pan", horzTouchDrag: props.tool === "pan" } });
   }, [props.start, props.tool]);
 
+  // Cancel active drawing interactions outside pan mode.
   useEffect(() => {
     if (props.active && props.tool === "pan") return;
     instance.current?.cancelDrag();
     instance.current?.select();
   }, [props.active, props.tool]);
 
+  // Reposition the floating toolbar after selection or mode updates mount it.
+  useEffect(() => {
+    instance.current?.trends.requestUpdate?.();
+  }, [selected, props.active, props.tool]);
+
+  const latestBar = props.forming ?? props.bars.at(-1);
+  const bar = hover ?? latestBar;
+  const barTag = !bar
+    ? ""
+    : props.forming?.t === bar.t
+      ? " (forming)"
+      : forecastResult && forecastVisible && forecastResult.bars.some(item => item.t === bar.t)
+        ? " (forecast)"
+        : "";
+
   return (
-  <div className="chart-area">
-    <div className="plot lw-chart" ref={container} tabIndex={0} aria-label={`Candlestick chart for ${props.symbol}`} />
-      {props.legend && <div className="chart-legend">{props.legend}</div>}
-      {selected && props.active && props.tool === "pan" && 
-        <button 
-          type="button" 
-          className="drawing-delete" 
-          title="Delete selected drawing (Delete)"
-          onClick={() => {
-            instance.current?.cancelDrag();
-            props.onDrawingChange(selected);
-            instance.current?.select();
-            container.current?.focus({ preventScroll: true });
-          }}
+  <div className="relative isolate flex flex-1 min-w-0 min-h-[245] min-md:min-h-[285]">
+    {/* THE CHART */}
+    <div 
+      className="plot flex-1 min-w-0 overflow-clip" 
+      ref={container} 
+      tabIndex={0} 
+      aria-label={`Candlestick chart for ${props.symbol}`} 
+    />
+    <ChartHeader
+      symbol={props.symbol}
+      interval={props.interval}
+      active={props.active}
+      latest={latestBar}
+      bar={bar}
+      barTag={barTag}
+      live={props.live}
+      mode={props.mode}
+      feedback={props.feedback}
+      indicators={props.indicators}
+      onToggleIndicator={props.onToggleIndicator}
+      onRemoveIndicator={props.onRemoveIndicator}
+      onOpenIndicatorSettings={props.onOpenIndicatorSettings}
+      forecast={props.forecast}
+      forecastVisible={forecastVisible}
+      forecastDisabledReason={props.forecastDisabledReason}
+      onRunForecast={props.onRunForecast}
+      onClearForecast={props.onClearForecast}
+      onToggleForecastVisible={props.onToggleForecastVisible}
+      onOpenForecastSettings={props.onOpenForecastSettings}
+    />
+      
+      {/* Floating drawing toolbar anchored below the selected drawing */}
+      {selected && props.active && props.tool === "pan" && (
+        <div
+          ref={toolbar}
+          role="toolbar"
+          aria-label="Drawing actions"
+          style={{ visibility: "hidden", pointerEvents: "none" }}
+          className="absolute top-0 left-0 z-10 inline-flex items-center gap-[2px] px-[4px] py-[2px] border border-rule rounded-[5px] bg-raised shadow-[0_4px_12px_#0006]"
         >
-          Delete drawing
-        </button>
-      }
+          {/* Settings button */}
+          <button
+            type="button"
+            data-slot="drawing-action"
+            disabled
+            aria-label="Drawing settings"
+            title="Drawing settings (coming soon)"
+            className="inline-grid place-items-center w-[22px] h-[22px] p-0 border border-transparent rounded-[4px] bg-transparent text-muted-foreground opacity-50 cursor-not-allowed"
+          >
+            <Settings size={14} aria-hidden="true" />
+          </button>
+          {/* delete drawing button */}
+          <button
+            type="button"
+            data-slot="drawing-action"
+            aria-label="Delete drawing"
+            title="Delete drawing (Delete)"
+            className="inline-grid place-items-center w-[22px] h-[22px] p-0 border border-transparent rounded-[4px] bg-transparent text-muted-foreground cursor-pointer [transition:color_120ms_ease,background-color_120ms_ease,border-color_120ms_ease] hover:text-ink hover:bg-surface hover:border-rule"
+            onClick={() => {
+              instance.current?.cancelDrag();
+              props.onDrawingChange(selected);
+              instance.current?.select();
+              container.current?.focus({ preventScroll: true });
+            }}
+          >
+            <X size={14} aria-hidden="true" />
+          </button>
+        </div>
+      )}
       {props.historyStatus && 
         <div className="history-status" role="status">
           {props.historyStatus} 

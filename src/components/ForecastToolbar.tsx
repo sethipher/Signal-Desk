@@ -2,24 +2,24 @@ import { Eye, EyeOff, Settings } from "lucide-react";
 import type { ForecastResult } from "@shared/types";
 import { ChartLegendAction, ChartLegendRow } from "./ChartLegendRow";
 
-type ForecastState =
+export type ForecastState =
   | { status: "running" }
   | { status: "error"; message: string }
   | { status: "ready"; result: ForecastResult };
 
-interface Props {
-  forecast: ForecastState;
-  visible: boolean;
-  onToggleVisible(): void;
-  onOpenSettings(): void;
-}
 
+// THE KRONOS FORCAST "INDICATOR"
 export function ForecastToolbar({
   forecast,
   visible,
   onToggleVisible,
   onOpenSettings,
-}: Props) {
+}: {
+  forecast: ForecastState;
+  visible: boolean;
+  onToggleVisible(): void;
+  onOpenSettings(): void;
+}) {
   if (forecast.status !== "ready") {
     return (
       <div
