@@ -7,6 +7,8 @@ import { sleepSync, takeOverOtherInstances } from "./system/fresh-install";
 import { appendLog, registerIpc } from "./ipc";
 import { pythonBackend } from "./system/python-backend";
 import { setStartWithWindows } from "./system/autostart";
+import { destroyTray, installTray, rebuild as rebuildTray } from './system/tray';
+
 
 process.env.DIST_ELECTRON = __dirname;
 process.env.DIST = join(__dirname, '..', 'dist');
@@ -190,6 +192,9 @@ async function bootstrap(): Promise<void> {
   // runVersionMaintenance();
 
   registerIpc();
+  installCsp();
+
+  const state = store.load();
 
   pythonBackend.onStatusChange((info) => {
     for (const w of BrowserWindow.getAllWindows()) {
@@ -197,6 +202,13 @@ async function bootstrap(): Promise<void> {
         w.webContents.send('backend:info', info);
       }
     }
+    rebuildTray({
+      openWindow: () => createMainWindow(),
+      quit: () => {
+        quitting = true;
+        app.quit();
+      },
+    });
   });
 
   pythonBackend.onLog((entry) => {
@@ -205,8 +217,13 @@ async function bootstrap(): Promise<void> {
 
   void pythonBackend.start();
 
-  installCsp();
-  const state = store.load();
+  installTray({
+    openWindow: () => createMainWindow(),
+    quit: () => {
+      quitting = true;
+      app.quit();
+    },
+  });
 
   if (app.isPackaged) {
     setStartWithWindows(state.startWithWindows);
@@ -230,8 +247,7 @@ app.on('window-all-closed', () => { });
 
 app.on('before-quit', () => {
   quitting = true;
-  // stopDiscordRpc();
-  // destroyTray();
+  destroyTray();
   void pythonBackend.stop();
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.session.flushStorageData();
 });
