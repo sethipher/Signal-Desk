@@ -49,7 +49,7 @@
         "productName": "Signal Desk",
         "files": [
             "dist/**",
-            "dist-electron/**",
+            "electron/dist/**",
             "resources/**"
         ],
         "extraResources": [
