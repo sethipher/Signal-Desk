@@ -159,7 +159,7 @@ function Shell() {
 	}, [state]);
 	useEffect(() => {
 		const key = (event: KeyboardEvent) => {
-			if (dialog.current?.open || settingsTarget) return;
+			if (dialog.current?.open || settingsTarget || panel) return;
 			if (!event.ctrlKey && !event.metaKey && event.altKey && !event.shiftKey && event.key.toLowerCase() === "j") {
 				event.preventDefault();
 				if (event.repeat) return;
@@ -192,7 +192,7 @@ function Shell() {
 		return () => {
 			document.removeEventListener("keydown", key, true);
 		};
-	}, [settingsTarget]);
+	}, [settingsTarget, panel]);
 
 	function updatePane(index: number, patch: Partial<Pane>) {
 		setState(previous => ({
@@ -405,10 +405,16 @@ function Shell() {
 							}
 						</div>
 					</section>
-					{panel && <Studies key={`${state.active}:${state.tab}`} pane={pane} tab={state.tab} tests={tests[state.active] ?? []}
-						close={() => setPanel(false)} change={studies => updatePane(state.active, { [state.tab]: studies })} />}
 				</main>
 				{(symbolError || notice) && <p className="workspace-notice" role="status">{symbolError || notice}</p>}
+				<Studies
+					open={panel}
+					pane={pane}
+					tab={state.tab}
+					tests={tests[state.active] ?? []}
+					close={() => setPanel(false)}
+					change={studies => updatePane(state.active, { [state.tab]: studies })}
+				/>
 				<SettingsModal
 					settings={activeSettings}
 					onClose={() => setSettingsTarget(null)}
