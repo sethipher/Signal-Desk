@@ -31,3 +31,7 @@ Git history uses both plain subjects and prefixes such as `feat:`. Prefer short,
 ## Local Configuration
 
 Keep Alpaca credentials in the ignored `.env` file. Demo data and CSV imports work without credentials.
+
+## Protected / Vendored Files
+
+- Do **not** modify files inside `python/model/` (vendored upstream Kronos model code, including `python/model/kronos.py`). Implement wrappers, validation, sampling aggregation, quantile/band computation, and other extensions in `python/kronos.py` instead.
