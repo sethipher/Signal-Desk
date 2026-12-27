@@ -1,31 +1,16 @@
-import { createReadStream, existsSync, statSync } from "node:fs";
-import { createServer } from "node:http";
-import type { IncomingMessage, Server, ServerResponse } from "node:http";
-import { extname, join, normalize, resolve, sep } from "node:path";
+import type {
+  ActionResult,
+  Bar,
+  MarketBarsRequest,
+  MarketBarsResponse,
+  MarketStatus,
+  MarketTrade,
+  MarketTradesResponse,
+} from "../../shared/types";
 
-export interface MarketCredentials {
+interface MarketCredentials {
   key?: string;
   secret?: string;
-}
-
-export interface MarketApiServer {
-  url: string;
-  port: number;
-  close(): Promise<void>;
-}
-
-interface Bar {
-  t: number;
-  l: number;
-  h: number;
-  o: number;
-  c: number;
-  v: number;
-}
-
-interface BarsPage {
-  bars: Bar[];
-  before?: number | null;
 }
 
 interface IntervalConfig {
@@ -47,33 +32,22 @@ const intervals: Record<string, IntervalConfig> = {
   "1D": { coinbase: 86400, alpaca: "1Day", days: 1100 },
 };
 
-const mimeTypes: Record<string, string> = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".mjs": "text/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".json": "application/json; charset=utf-8",
-  ".svg": "image/svg+xml",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".ico": "image/x-icon",
-  ".woff": "font/woff",
-  ".woff2": "font/woff2",
-};
-
+const symbolPattern = /^[A-Z0-9][A-Z0-9.]{0,14}(?:-[A-Z0-9]{2,8})?$/;
 const exchangeDate = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", dateStyle: "short" });
 const day = 86400000;
 const stockStart = Date.UTC(2016, 0, 1);
 const cryptoStart = Date.UTC(2015, 0, 1);
-const defaultPort = 27865;
 
-class DataError extends Error {
-  status: number;
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
+const cache = new Map<string, CacheEntry<any>>();
+const pending = new Map<string, Promise<any>>();
+
+class DataError extends Error {}
+
+function getCredentials(): MarketCredentials {
+  return {
+    key: process.env.APCA_API_KEY_ID,
+    secret: process.env.APCA_API_SECRET_KEY,
+  };
 }
 
 async function request(url: string, provider: string, headers: Record<string, string> = {}): Promise<any> {
@@ -81,13 +55,13 @@ async function request(url: string, provider: string, headers: Record<string, st
   try {
     result = await fetch(url, { headers, signal: AbortSignal.timeout(11000), redirect: "error" });
   } catch {
-    throw new DataError(502, `Could not reach ${provider}. Check your connection and use Refresh to retry.`);
+    throw new DataError(`Could not reach ${provider}. Check your connection and use Refresh to retry.`);
   }
-  if (result.status === 429) throw new DataError(429, `${provider} rate limit reached. Wait a minute and retry.`);
+  if (result.status === 429) throw new DataError(`${provider} rate limit reached. Wait a minute and retry.`);
   if (result.status === 401 || result.status === 403) {
-    throw new DataError(403, `${provider} denied access. Check your provider credentials and entitlement.`);
+    throw new DataError(`${provider} denied access. Check your provider credentials and entitlement.`);
   }
-  if (!result.ok) throw new DataError(502, `${provider} returned HTTP ${result.status}. Check the ticker and try again.`);
+  if (!result.ok) throw new DataError(`${provider} returned HTTP ${result.status}. Check the ticker and try again.`);
   return result.json();
 }
 
@@ -96,8 +70,8 @@ async function stockBars(
   interval: IntervalConfig,
   { key, secret }: MarketCredentials,
   before?: number
-): Promise<BarsPage> {
-  if (!key || !secret) throw new DataError(503, "Add Alpaca API keys for U.S. stock history, or import CSV.");
+): Promise<MarketBarsResponse> {
+  if (!key || !secret) throw new DataError("Add Alpaca API keys for U.S. stock history, or import CSV.");
   const end = before === undefined ? Date.now() - 16 * 60000 : before - 1;
   if (end < stockStart) return { bars: [], before: null };
   const start = before === undefined ? Math.max(stockStart, end - interval.days * day) : stockStart;
@@ -144,7 +118,7 @@ async function coinbaseCandles(symbol: string, seconds: number, start: number, e
     .map(([t, l, h, o, c, v]) => ({ t: t * 1000, l, h, o, c, v }));
 }
 
-async function cryptoBars(symbol: string, interval: IntervalConfig, before?: number): Promise<BarsPage> {
+async function cryptoBars(symbol: string, interval: IntervalConfig, before?: number): Promise<MarketBarsResponse> {
   const step = interval.coinbase * 1000;
   const boundary = before ?? Math.floor(Date.now() / step) * step;
   if (boundary <= cryptoStart) return { bars: [], before: null };
@@ -168,13 +142,7 @@ async function cryptoBars(symbol: string, interval: IntervalConfig, before?: num
   return { bars, before: daily.length ? Math.min(start, lastDay + day) : probeStart };
 }
 
-function cached<T>(
-  key: string,
-  duration: number,
-  cache: Map<string, CacheEntry<any>>,
-  pending: Map<string, Promise<any>>,
-  load: (now: number) => Promise<T>
-): Promise<T> {
+function cached<T>(key: string, duration: number, load: (now: number) => Promise<T>): Promise<T> {
   const now = Date.now();
   const recent = cache.get(key);
   if (recent && recent.until > now) return Promise.resolve(recent.page as T);
@@ -196,181 +164,68 @@ function cached<T>(
   return task;
 }
 
-function getBars(
-  symbol: string,
-  timeframe: string,
-  recentOnly: boolean,
-  before: number | undefined,
-  credentials: MarketCredentials,
-  cache: Map<string, CacheEntry<any>>,
-  pending: Map<string, Promise<any>>
-): Promise<BarsPage> {
+export function getMarketStatus(): ActionResult<MarketStatus> {
+  const { key, secret } = getCredentials();
+  return { ok: true, data: { stockConfigured: Boolean(key && secret) } };
+}
+
+export async function getMarketBars(request: MarketBarsRequest): Promise<ActionResult<MarketBarsResponse>> {
+  const symbol = request?.symbol ?? "";
+  const timeframe = request?.interval ?? "";
+  const recent = Boolean(request?.recent);
+  const before = request?.before;
+
+  if (!symbolPattern.test(symbol)) {
+    return { ok: false, message: "Invalid ticker." };
+  }
+  if (!Object.hasOwn(intervals, timeframe) || (recent && !symbol.includes("-"))) {
+    return { ok: false, message: "Invalid ticker or candle interval." };
+  }
   const interval = intervals[timeframe];
-  const key = `${symbol}:${timeframe}:${recentOnly ? "recent" : before ?? "latest"}`;
-  return cached(key, recentOnly ? 10000 : 45000, cache, pending, async now => {
-    if (recentOnly) {
-      const step = interval.coinbase * 1000;
-      const boundary = Math.floor(now / step) * step;
-      return { bars: await coinbaseCandles(symbol, interval.coinbase, boundary - 3 * step, now) };
-    }
-    return symbol.includes("-")
-      ? cryptoBars(symbol, interval, before)
-      : stockBars(symbol, interval, credentials, before);
-  });
-}
+  if (
+    before !== undefined &&
+    (recent ||
+      !Number.isSafeInteger(before) ||
+      before <= 0 ||
+      before > Date.now() ||
+      (symbol.includes("-") && before % (interval.coinbase * 1000) !== 0))
+  ) {
+    return { ok: false, message: "Invalid history cursor." };
+  }
 
-function json(response: ServerResponse, status: number, value: unknown): void {
-  response.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
-  response.end(JSON.stringify(value));
-}
-
-export function createMarketApi(credentials: MarketCredentials = {}) {
-  const stockConfigured = Boolean(credentials.key && credentials.secret);
-  const cache = new Map<string, CacheEntry<any>>();
-  const pending = new Map<string, Promise<any>>();
-
-  return async (req: IncomingMessage, res: ServerResponse, next: () => void): Promise<void> => {
-    const url = new URL(req.url ?? "/", "http://127.0.0.1");
-    if (!url.pathname.startsWith("/api/")) return next();
-    if (req.method !== "GET") return json(res, 405, { error: "Only GET is supported." });
-    if (req.headers["sec-fetch-site"] === "cross-site") return json(res, 403, { error: "Open Signal Desk locally." });
-    if (url.pathname === "/api/status") return json(res, 200, { stockConfigured });
-    if (url.pathname !== "/api/bars" && url.pathname !== "/api/trades") {
-      return json(res, 404, { error: "API route not found." });
-    }
-    try {
-      const symbol = url.searchParams.get("symbol") ?? "";
-      if (!/^[A-Z0-9][A-Z0-9.]{0,14}(?:-[A-Z0-9]{2,8})?$/.test(symbol)) {
-        return json(res, 400, { error: "Invalid ticker." });
-      }
-      if (url.pathname === "/api/trades") {
-        if (!symbol.includes("-")) return json(res, 400, { error: "Recent trades require a crypto pair." });
-        const trades = await cached(`${symbol}:trades`, 1000, cache, pending, () =>
-          request(`https://api.exchange.coinbase.com/products/${encodeURIComponent(symbol)}/trades?limit=1000`, "Coinbase")
-        );
-        return json(res, 200, { trades });
-      }
-      const interval = url.searchParams.get("interval") ?? "";
-      const recent = url.searchParams.get("recent") === "1";
-      if (!Object.hasOwn(intervals, interval) || (recent && !symbol.includes("-"))) {
-        return json(res, 400, { error: "Invalid ticker or candle interval." });
-      }
-      const cursor = url.searchParams.get("before");
-      const before = cursor === null ? undefined : Number(cursor);
-      if (
-        before !== undefined &&
-        (recent ||
-          !Number.isSafeInteger(before) ||
-          before <= 0 ||
-          before > Date.now() ||
-          (symbol.includes("-") && before % (intervals[interval].coinbase * 1000) !== 0))
-      ) {
-        return json(res, 400, { error: "Invalid history cursor." });
-      }
-      return json(res, 200, await getBars(symbol, interval, recent, before, credentials, cache, pending));
-    } catch (error) {
-      const status = error instanceof DataError ? error.status : 500;
-      const message = error instanceof DataError ? error.message : "Unexpected data or server error. Try refreshing.";
-      return json(res, status, { error: message });
-    }
-  };
-}
-
-function serveStatic(staticDir: string, req: IncomingMessage, res: ServerResponse): void {
-  const url = new URL(req.url ?? "/", "http://127.0.0.1");
-  let decodedPath = "/";
   try {
-    decodedPath = decodeURIComponent(url.pathname);
-  } catch {
-    res.writeHead(400);
-    res.end("Bad request");
-    return;
-  }
-
-  const root = resolve(staticDir);
-  const relative = normalize(decodedPath).replace(/^(\.\.(\/|\\|$))+/, "");
-  let target = resolve(join(root, relative === "/" ? "index.html" : relative));
-  if (target !== root && !target.startsWith(root + sep)) {
-    res.writeHead(403);
-    res.end("Forbidden");
-    return;
-  }
-
-  if (!existsSync(target) || statSync(target).isDirectory()) {
-    target = join(root, "index.html");
-  }
-  if (!existsSync(target)) {
-    res.writeHead(404);
-    res.end("Not found");
-    return;
-  }
-
-  const ext = extname(target).toLowerCase();
-  res.writeHead(200, {
-    "Content-Type": mimeTypes[ext] ?? "application/octet-stream",
-    "Cache-Control": ext === ".html" ? "no-store" : "public, max-age=31536000, immutable",
-  });
-  createReadStream(target).pipe(res);
-}
-
-function listen(server: Server, port: number): Promise<number> {
-  return new Promise((resolvePort, reject) => {
-    const onError = (error: NodeJS.ErrnoException) => {
-      server.removeListener("listening", onListening);
-      reject(error);
-    };
-    const onListening = () => {
-      server.removeListener("error", onError);
-      const addr = server.address();
-      if (addr && typeof addr === "object") resolvePort(addr.port);
-      else reject(new Error("Market API server did not expose a port."));
-    };
-    server.once("error", onError);
-    server.once("listening", onListening);
-    server.listen(port, "127.0.0.1");
-  });
-}
-
-export async function startMarketApiServer(
-  options: {
-    credentials?: MarketCredentials;
-    staticDir?: string;
-    port?: number;
-  } = {}
-): Promise<MarketApiServer> {
-  const credentials = options.credentials ?? {
-    key: process.env.APCA_API_KEY_ID,
-    secret: process.env.APCA_API_SECRET_KEY,
-  };
-  const handler = createMarketApi(credentials);
-  const server = createServer((req, res) => {
-    void handler(req, res, () => {
-      if (options.staticDir) {
-        serveStatic(options.staticDir, req, res);
-      } else {
-        json(res, 404, { error: "API route not found." });
+    const key = `${symbol}:${timeframe}:${recent ? "recent" : before ?? "latest"}`;
+    const data = await cached(key, recent ? 10000 : 45000, async now => {
+      if (recent) {
+        const step = interval.coinbase * 1000;
+        const boundary = Math.floor(now / step) * step;
+        return { bars: await coinbaseCandles(symbol, interval.coinbase, boundary - 3 * step, now) };
       }
+      return symbol.includes("-")
+        ? cryptoBars(symbol, interval, before)
+        : stockBars(symbol, interval, getCredentials(), before);
     });
-  });
-
-  const preferred = options.port ?? defaultPort;
-  let boundPort: number;
-  try {
-    boundPort = await listen(server, preferred);
+    return { ok: true, data };
   } catch (error) {
-    if (preferred !== 0 && (error as NodeJS.ErrnoException).code === "EADDRINUSE") {
-      boundPort = await listen(server, 0);
-    } else {
-      throw error;
-    }
+    const message = error instanceof DataError ? error.message : "Unexpected data or server error. Try refreshing.";
+    return { ok: false, message };
   }
+}
 
-  return {
-    port: boundPort,
-    url: `http://127.0.0.1:${boundPort}/`,
-    close: () =>
-      new Promise<void>((resolveClose, reject) => {
-        server.close(error => (error ? reject(error) : resolveClose()));
-      }),
-  };
+export async function getMarketTrades(symbol: string): Promise<ActionResult<MarketTradesResponse>> {
+  if (!symbolPattern.test(symbol)) {
+    return { ok: false, message: "Invalid ticker." };
+  }
+  if (!symbol.includes("-")) {
+    return { ok: false, message: "Recent trades require a crypto pair." };
+  }
+  try {
+    const trades: MarketTrade[] = await cached(`${symbol}:trades`, 1000, () =>
+      request(`https://api.exchange.coinbase.com/products/${encodeURIComponent(symbol)}/trades?limit=1000`, "Coinbase")
+    );
+    return { ok: true, data: { trades } };
+  } catch (error) {
+    const message = error instanceof DataError ? error.message : "Unexpected data or server error. Try refreshing.";
+    return { ok: false, message };
+  }
 }

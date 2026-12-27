@@ -1,23 +1,19 @@
 import { useEffect, useState } from "react";
 import engine from "@/lib/engine.js";
 import type { Pane } from "./model";
-import type { Bar } from "@shared/types";
+import type { Bar, MarketTrade } from "@shared/types";
 interface ChartData {
   bars: Bar[]; forming: Bar | null; mode: string; live: boolean; feedback: string; historyReady: boolean;
   loadOlder?: () => void; historyStatus?: string; historyError?: boolean;
 }
-type Payload = { bars?: Bar[]; before?: number | null; error?: string };
-type Trade = { trade_id?: number; time?: string; price?: string; size?: string };
 const blank: ChartData = { bars: [], forming: null, mode: "", live: false, feedback: "", historyReady: false };
 
-async function getBars(symbol: string, interval: string, abort: AbortSignal, options: { recent?: boolean; before?: number } = {}) {
-  const query = new URLSearchParams({ symbol, interval });
-  if (options.recent) query.set("recent", "1");
-  if (options.before !== undefined) query.set("before", String(options.before));
-  const response = await fetch("/api/bars?" + query, { signal: AbortSignal.any([abort, AbortSignal.timeout(15000)]) });
-  const payload: Payload = await response.json();
-  if (!response.ok) throw Error(payload.error ?? "Market data is unavailable.");
-  return { bars: engine.normalize(payload.bars ?? []), before: payload.before ?? null };
+async function getBars(symbol: string, interval: string, options: { recent?: boolean; before?: number } = {}) {
+  const api = window.signal?.market;
+  if (!api) throw Error("Open Signal Desk in Electron to load market data.");
+  const response = await api.bars({ symbol, interval, ...options });
+  if (!response.ok || !response.data) throw Error(response.message ?? "Market data is unavailable.");
+  return { bars: engine.normalize(response.data.bars ?? []), before: response.data.before ?? null };
 }
 
 export function useMarket(pane: Pane, refresh: number): ChartData {
@@ -44,8 +40,8 @@ export function useMarket(pane: Pane, refresh: number): ChartData {
       publish({ bars: csv, mode: "CSV history", historyReady: true, feedback: csv.length ? "" : "Use Market data to import a CSV." });
       return;
     }
-    if (location.protocol === "file:") {
-      publish({ feedback: "Start the local server to connect market data." });
+    if (!window.signal?.market) {
+      publish({ feedback: "Open Signal Desk in Electron to connect market data." });
       return;
     }
     if (seconds && !crypto) {
@@ -61,7 +57,7 @@ export function useMarket(pane: Pane, refresh: number): ChartData {
       try {
         while (before !== null && !abort.aborted) {
           const cursor: number = before;
-          const page = await getBars(symbol, interval, abort, { before: cursor });
+          const page = await getBars(symbol, interval, { before: cursor });
           before = page.before !== null && page.before < cursor ? page.before : null;
           if (page.bars.length) {
             publish({
@@ -81,7 +77,7 @@ export function useMarket(pane: Pane, refresh: number): ChartData {
     }
     publish({ mode: crypto ? "Coinbase · connecting" : "Alpaca · delayed history", feedback: "Loading market candles…" });
     if (!seconds) {
-      void getBars(symbol, interval, abort).then(page => {
+      void getBars(symbol, interval).then(page => {
         before = page.before;
         publish({
           bars: engine.normalize([...page.bars, ...data.bars]),
@@ -106,7 +102,7 @@ export function useMarket(pane: Pane, refresh: number): ChartData {
     let lastTradeId = 0;
     let closedSeconds: Bar[] = [];
 
-    function acceptTrade(trade: Trade) {
+    function acceptTrade(trade: MarketTrade) {
       const id = trade.trade_id ?? 0;
       const t = bucket(Date.parse(trade.time ?? "")), price = Number(trade.price), volume = Number(trade.size);
       if (!Number.isSafeInteger(id) || id <= lastTradeId || !Number.isFinite(t)
@@ -148,7 +144,7 @@ export function useMarket(pane: Pane, refresh: number): ChartData {
       if (fetching || abort.aborted) return;
       fetching = true;
       try {
-        const { bars: recent } = await getBars(symbol, interval, abort, { recent: true });
+        const { bars: recent } = await getBars(symbol, interval, { recent: true });
         if (abort.aborted) return;
         const boundary = bucket(Date.now());
         const current = recent.find(bar => bar.t === boundary);
@@ -179,7 +175,7 @@ export function useMarket(pane: Pane, refresh: number): ChartData {
       lastMessage = Date.now();
       const connection = new WebSocket("wss://ws-feed.exchange.coinbase.com");
       socket = connection;
-      let buffered: Trade[] | undefined = seconds ? [] : undefined;
+      let buffered: MarketTrade[] | undefined = seconds ? [] : undefined;
       let recentRequested = false;
       connection.onopen = () => connection.send(JSON.stringify({
         type: "subscribe", product_ids: [symbol], channels: [seconds ? "matches" : "ticker", "heartbeat"]
@@ -187,14 +183,11 @@ export function useMarket(pane: Pane, refresh: number): ChartData {
       async function loadRecentTrades() {
         if (recentRequested) return;
         recentRequested = true;
-        let trades: Trade[] = [];
+        let trades: MarketTrade[] = [];
         try {
-          const response = await fetch("/api/trades?" + new URLSearchParams({ symbol }), {
-            signal: AbortSignal.any([abort, AbortSignal.timeout(5000)])
-          });
-          if (!response.ok) throw Error("Could not load recent trades.");
-          const payload: { trades: Trade[] } = await response.json();
-          trades = payload.trades;
+          const response = await window.signal.market.trades(symbol);
+          if (!response.ok || !response.data) throw Error(response.message ?? "Could not load recent trades.");
+          trades = response.data.trades;
         } catch {
           if (!candle && !buffered?.length) publish({ feedback: "Waiting for live crypto trades…" });
         }
@@ -206,7 +199,7 @@ export function useMarket(pane: Pane, refresh: number): ChartData {
       }
       connection.onmessage = event => {
         if (abort.aborted) return;
-        let message: Trade & { type: string; product_id?: string };
+        let message: MarketTrade & { type: string; product_id?: string };
         try { message = JSON.parse(event.data); } catch { return; }
         if (message.type === "error") return connection.close();
         if (seconds && message.type === "subscriptions") {

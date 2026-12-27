@@ -75,6 +75,33 @@ export interface ForecastResult {
   bars: Bar[];
 }
 
+export interface MarketStatus {
+  stockConfigured: boolean;
+}
+
+export interface MarketBarsRequest {
+  symbol: string;
+  interval: string;
+  recent?: boolean;
+  before?: number;
+}
+
+export interface MarketBarsResponse {
+  bars: Bar[];
+  before?: number | null;
+}
+
+export interface MarketTrade {
+  trade_id?: number;
+  time?: string;
+  price?: string;
+  size?: string;
+}
+
+export interface MarketTradesResponse {
+  trades: MarketTrade[];
+}
+
 
 //#endregion
 
@@ -82,6 +109,11 @@ export interface ForecastResult {
 export interface SignalDeskApi {
   forecast: {
     run: (request: ForecastRequest) => Promise<ActionResult<ForecastResult>>;
+  };
+  market: {
+    status: () => Promise<ActionResult<MarketStatus>>;
+    bars: (request: MarketBarsRequest) => Promise<ActionResult<MarketBarsResponse>>;
+    trades: (symbol: string) => Promise<ActionResult<MarketTradesResponse>>;
   };
   app: {
     version: () => Promise<string>;

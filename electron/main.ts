@@ -4,14 +4,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { existsSync } from "node:fs";
 import * as store from './system/settings-store';
 import { sleepSync, takeOverOtherInstances } from "./system/fresh-install";
-import { registerIpc } from "./ipc";
+import { appendLog, registerIpc } from "./ipc";
 import { pythonBackend } from "./system/python-backend";
-import { startMarketApiServer } from "./system/market-api";
-import type { MarketApiServer } from "./system/market-api";
 import { setStartWithWindows } from "./system/autostart";
-
-let marketServer: MarketApiServer | null = null;
-let appOriginUrl: string | null = null;
 
 process.env.DIST_ELECTRON = __dirname;
 process.env.DIST = join(__dirname, '..', 'dist');
@@ -94,12 +89,12 @@ function createMainWindow(): BrowserWindow {
   });
   mainWindow.webContents.on('will-navigate', (e, target) => {
     const dev = process.env['VITE_DEV_SERVER_URL'];
-    if ((dev && target.startsWith(dev)) || (appOriginUrl && target.startsWith(appOriginUrl)) || target.startsWith('file://')) return;
+    if ((dev && target.startsWith(dev)) || target.startsWith('file://')) return;
     e.preventDefault();
     if (/^https?:\/\//i.test(target)) void shell.openExternal(target);
   });
 
-  const url = process.env['VITE_DEV_SERVER_URL'] || appOriginUrl;
+  const url = process.env['VITE_DEV_SERVER_URL'];
   if (url) {
     void mainWindow.loadURL(url);
   } else {
@@ -196,10 +191,19 @@ async function bootstrap(): Promise<void> {
 
   registerIpc();
 
-  if (!process.env['VITE_DEV_SERVER_URL']) {
-    marketServer = await startMarketApiServer({ staticDir: process.env.DIST! });
-    appOriginUrl = marketServer.url;
-  }
+  pythonBackend.onStatusChange((info) => {
+    for (const w of BrowserWindow.getAllWindows()) {
+      if (!w.isDestroyed()) {
+        w.webContents.send('backend:info', info);
+      }
+    }
+  });
+
+  pythonBackend.onLog((entry) => {
+    appendLog(entry);
+  });
+
+  void pythonBackend.start();
 
   installCsp();
   const state = store.load();
@@ -229,6 +233,5 @@ app.on('before-quit', () => {
   // stopDiscordRpc();
   // destroyTray();
   void pythonBackend.stop();
-  void marketServer?.close();
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.session.flushStorageData();
 });

@@ -305,11 +305,10 @@ function Shell() {
 		dialog.current?.showModal();
 		setConnection("Checking local data connection…");
 		try {
-			const response = await fetch("/api/status");
-			if (!response.ok) throw Error("Local server unavailable");
-			const result: { stockConfigured: boolean } = await response.json();
-			setConnection(result.stockConfigured ? "Alpaca keys configured." : "Coinbase needs no keys. For stocks, configure Alpaca keys or import a CSV.");
-		} catch { setConnection("Local market data server unavailable. CSV import and demo charts are available."); }
+			const response = await window.signal.market.status();
+			if (!response.ok || !response.data) throw Error(response.message ?? "Market data unavailable");
+			setConnection(response.data.stockConfigured ? "Alpaca keys configured." : "Coinbase needs no keys. For stocks, configure Alpaca keys or import a CSV.");
+		} catch { setConnection("Market data unavailable. CSV import and demo charts are available."); }
 	}
 	async function importCsv(file?: File) {
 		if (!file) return;

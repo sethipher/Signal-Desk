@@ -3,7 +3,7 @@
 ## Project Structure & Module Organization
 
 - `src/main.tsx` assembles the React chart workspace. `src/PriceChart.tsx` handles Lightweight Charts rendering and drawing interactions, `src/Studies.tsx` handles study controls, and `src/components/` holds the top bar and drawing toolbar.
-- `src/model.ts` defines workspace state and persistence. `src/useMarket.ts` manages chart data and live updates. `src/lib/engine.js` implements indicators and backtests, with types in `src/lib/engine.d.ts`. `electron/system/market-api.ts` serves market-data routes for Vite and Electron.
+- `src/model.ts` defines workspace state and persistence. `src/useMarket.ts` manages chart data and live updates. `src/lib/engine.js` implements indicators and backtests, with types in `src/lib/engine.d.ts`. `electron/system/market-api.ts` serves market data via Electron IPC.
 - `electron/main.ts` is the desktop entry point. Shared styles live in `desk.css` and `tokens.css`. The `inspo/` directory holds design reference images. Build output lands in `dist/` and `electron/dist/`.
 
 ## Build, Test, and Development Commands

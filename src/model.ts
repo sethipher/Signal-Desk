@@ -113,7 +113,7 @@ export function loadWorkspace(): Workspace {
     panes: defaults.map(([symbol, interval, source], index) => ({
       symbol, 
       interval, 
-      source: location.protocol === "file:" ? "demo" : source, 
+      source, 
       csv: [], 
       strategies: [],
       indicators: [

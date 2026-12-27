@@ -1,5 +1,6 @@
 import { app, BrowserWindow, ipcMain, shell } from "electron";
-import type { ActionResult, AppState, ForecastRequest, ForecastResult } from "../shared/types";
+import type { ActionResult, AppState, ForecastRequest, ForecastResult, MarketBarsRequest } from "../shared/types";
+import { getMarketBars, getMarketStatus, getMarketTrades } from "./system/market-api";
 import { pythonBackend } from "./system/python-backend";
 import * as store from './system/settings-store';
 import { setStartWithWindows } from "./system/autostart";
@@ -61,6 +62,25 @@ export function registerIpc(): void {
   });
 
     ipcMain.handle('backend:info', () => pythonBackend.info());
+
+    ipcMain.handle('market:status', (event) => {
+      if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame) {
+        return err("Market data is available from the chart window.");
+      }
+      return getMarketStatus();
+    });
+    ipcMain.handle('market:bars', async (event, request: MarketBarsRequest) => {
+      if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame) {
+        return err("Market data is available from the chart window.");
+      }
+      return getMarketBars(request);
+    });
+    ipcMain.handle('market:trades', async (event, symbol: string) => {
+      if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame) {
+        return err("Market data is available from the chart window.");
+      }
+      return getMarketTrades(symbol);
+    });
 
     ipcMain.handle("forecast:run", async (event, request: ForecastRequest): Promise<ActionResult<ForecastResult>> => {
         if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame) {

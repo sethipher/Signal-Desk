@@ -16,6 +16,11 @@ const api: SignalDeskApi = {
     forecast: {
         run: (request) => ipcRenderer.invoke("forecast:run", request),
     },
+    market: {
+        status: () => ipcRenderer.invoke("market:status"),
+        bars: (request) => ipcRenderer.invoke("market:bars", request),
+        trades: (symbol) => ipcRenderer.invoke("market:trades", symbol),
+    },
     app: {
         version: () => ipcRenderer.invoke("app:version"),
         openExternal: (url) => ipcRenderer.invoke("app:openExternal", url),
