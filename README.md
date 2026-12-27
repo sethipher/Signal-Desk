@@ -73,4 +73,4 @@ See [NOTICE](NOTICE) for full third-party attributions (also available inside th
 
 ## License
 
-Signal Desk is intended for release under the MIT License (add your `LICENSE` file before publishing). Third-party libraries and models remain governed by their own licenses.
+Signal Desk is licensed under the [MIT License](LICENSE). Third-party libraries and models remain governed by their own licenses (see [NOTICE](NOTICE)).

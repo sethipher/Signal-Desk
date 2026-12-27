@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "Local chart workspace for U.S. stocks and crypto.",
   "private": true,
+  "license": "MIT",
   "main": "electron/dist/main.js",
   "scripts": {
     "predev": "node scripts/setup-python.mjs",
