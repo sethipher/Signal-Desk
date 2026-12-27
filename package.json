@@ -61,7 +61,6 @@
             }
         ],
         "asarUnpack": [
-            "**/node_modules/discord-rpc/**",
             "resources/**"
         ],
         "directories": {
