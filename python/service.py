@@ -116,7 +116,7 @@ class State:
 STATE = State()
 
 
-
+#region RPC COMS
 _stdout_lock = asyncio.Lock()
 
 async def _send(message: dict) -> None:
@@ -139,6 +139,7 @@ async def respond_ok(req_id: str, result: Any = None) -> None:
 async def respond_err(req_id: str, msg: str) -> None:
     await _send({"type": "rpc", "id": req_id, "ok": False, "error": msg})
 
+#endregion
 
 
 
@@ -146,8 +147,7 @@ async def respond_err(req_id: str, msg: str) -> None:
 
 
 
-
-
+#region HANDLERS
 async def _h_ping(_p: dict) -> dict:
     return {"pong": True, "ts": datetime.now(timezone.utc).isoformat()}
 
@@ -155,14 +155,15 @@ async def _h_forecast(_p: dict) -> dict:
     return await asyncio.to_thread(forecast, _p)
 
 
-
 _HANDLERS = {
     "ping": _h_ping,
     "forecast": _h_forecast
 }
 
+#endregion
 
 
+#region APP LIFECYCLE
 
 async def _dispatch_request(req: dict) -> None:
     rid = req.get("id", "")
@@ -242,7 +243,7 @@ async def _main():
         logger.error(f"reader crashed: {e}")
     finally:
         await _shutdown()
-
+#endregion
 
 if __name__ == "__main__":
     try:
