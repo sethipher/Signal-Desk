@@ -18,37 +18,47 @@ function futureTimes(pane: Pane, anchor: number) {
   return times;
 }
 
-export function useForecast(pane: Pane, dataset: string, bars: Bar[]) {
+export function useForecast(pane: Pane, dataset: string, bars: Bar[], forming: Bar | null = null) {
   const [state, setState] = useState<ForecastState>();
-  const last = bars.at(-1);
-  const key = JSON.stringify([dataset, last]);
-  const current = state?.key === key ? state : undefined;
+  const lastClosed = bars.at(-1);
+  const hasForming = Boolean(
+    forming
+      && Number.isFinite(forming.t)
+      && forming.t % 1000 === 0
+      && (!lastClosed || forming.t > lastClosed.t)
+  );
+  const contextBars = hasForming && forming ? [...bars, forming] : bars;
+  const anchor = contextBars.at(-1);
+  const current = state?.key === dataset ? state : undefined;
+  const barsSince = current?.status === "ready"
+    ? bars.filter(bar => bar.t > current.result.anchorTime).length
+    : 0;
   const api = window.signal?.forecast;
   const supported = pane.interval !== "1s"
     && (pane.source === "demo" || (pane.source === "market" && pane.symbol.includes("-")));
   const disabledReason = !api ? "Open Signal Desk in Electron to run forecasts."
     : !supported ? "Forecasts support Demo and live crypto at intervals of one minute or longer."
-    : bars.length < 128 ? "A forecast needs at least 128 closed candles."
+    : contextBars.length < 128 ? "A forecast needs at least 128 candles."
     : undefined;
 
   useEffect(() => {
-    setState(previous => previous?.key === key ? previous : undefined);
-  }, [key]);
+    setState(previous => previous?.key === dataset ? previous : undefined);
+  }, [dataset]);
 
   async function run() {
-    if (!api || !last || disabledReason || current?.status === "running") return;
-    const pending = { key, status: "running" } as const;
+    if (!api || !anchor || disabledReason || current?.status === "running") return;
+    const pending = { key: dataset, status: "running" } as const;
     setState(pending);
     try {
-      const response = await api.run({ bars: bars.slice(-256), futureTimes: futureTimes(pane, last.t) });
+      const response = await api.run({ bars: contextBars.slice(-256), futureTimes: futureTimes(pane, anchor.t) });
       if (!response.ok || !response.data) throw new Error(response.message || "Kronos forecast failed.");
       const result = response.data;
-      setState(previous => previous === pending ? { key, status: "ready", result } : previous);
+      setState(previous => previous === pending ? { key: dataset, status: "ready", result } : previous);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Kronos forecast failed.";
-      setState(previous => previous === pending ? { key, status: "error", message } : previous);
+      setState(previous => previous === pending ? { key: dataset, status: "error", message } : previous);
     }
   }
 
-  return { current, disabledReason, run, clear: () => setState(undefined) };
+  return { current, barsSince, disabledReason, run, clear: () => setState(undefined) };
 }

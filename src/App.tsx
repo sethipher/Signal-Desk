@@ -60,7 +60,7 @@ function ChartPane(
 	const data = useMarket(pane, refresh);
 	const [forecastVisible, setForecastVisible] = useState(true);
 	const dataset = `${pane.symbol}:${pane.interval}:${pane.source}:${refresh}`;
-	const { current: forecast, disabledReason, run, clear } = useForecast(pane, dataset, data.bars);
+	const { current: forecast, barsSince: forecastBarsSince, disabledReason, run, clear } = useForecast(pane, dataset, data.bars, data.forming);
 	useEffect(() => {
 		if (!forecast) setForecastVisible(true);
 	}, [forecast]);
@@ -100,6 +100,7 @@ function ChartPane(
 				onRemoveIndicator={onRemoveIndicator}
 				onOpenIndicatorSettings={onOpenIndicatorSettings}
 				forecast={forecast}
+				forecastBarsSince={forecastBarsSince}
 				forecastVisible={forecastVisible}
 				forecastDisabledReason={disabledReason}
 				showForecastOverlay={showForecastOverlay}

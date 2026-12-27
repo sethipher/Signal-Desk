@@ -53,6 +53,7 @@ interface ChartProps {
   onRemoveIndicator: (indicatorIndex: number) => void;
   onOpenIndicatorSettings: (indicatorIndex: number) => void;
   forecast?: ForecastState;
+  forecastBarsSince?: number;
   forecastVisible?: boolean;
   forecastDisabledReason?: string;
   showForecastOverlay?: boolean;
@@ -399,14 +400,13 @@ export function Chart(props: ChartProps) {
     }
   }, [props.bars, props.dataset, props.historyReady, props.interval]);
 
-  const anchor = props.bars.at(-1);
-  // Update the forecast series and overlay, clearing them when the anchor expires.
+  // Update the forecast series and overlay, keeping it visible until cleared, re-run, or dataset changes.
   useEffect(() => {
     const state = instance.current;
     if (!state || (!forecastResult && !state.forecastBars.length)) return;
     const scale = state.chart.timeScale();
     const range = scale.getVisibleLogicalRange();
-    if (forecastResult && anchor?.t === forecastResult.anchorTime) {
+    if (forecastResult) {
       const visible = forecastVisible;
       state.forecastBars = forecastResult.bars;
       state.forecastVisible = visible;
@@ -414,10 +414,14 @@ export function Chart(props: ChartProps) {
       state.forecastOverlay.bars = visible && props.showForecastOverlay !== false ? forecastResult.bars : [];
       state.forecast.setData(forecastResult.bars.map(candle));
       state.forecastOverlay.requestUpdate?.();
-      // Keep the view where it is when panned back. Reveal the full projection at the live edge.
+      // Keep the view where it is when panned back. Reveal the remaining projection at the live edge.
       if (visible && range && range.to >= state.displayed.length - 1) {
-        scale.setVisibleLogicalRange({ from: range.from, to: Math.max(range.to, props.bars.length + forecastResult.bars.length) });
-        return;
+        const lastDisplayedTime = state.displayed.at(-1)?.t ?? 0;
+        const futureCount = forecastResult.bars.filter(bar => bar.t > lastDisplayedTime).length;
+        if (futureCount > 0) {
+          scale.setVisibleLogicalRange({ from: range.from, to: Math.max(range.to, state.displayed.length + futureCount) });
+          return;
+        }
       }
     } else {
       state.forecastBars = [];
@@ -426,18 +430,17 @@ export function Chart(props: ChartProps) {
       state.forecastOverlay.requestUpdate?.();
     }
     if (range) scale.setVisibleLogicalRange(range);
-  }, [forecastResult, anchor?.t]);
+  }, [forecastResult]);
 
   // Toggle forecast visibility and overlay rendering.
   useEffect(() => {
     const state = instance.current;
     if (!state) return;
-    const active = forecastResult && anchor?.t === forecastResult.anchorTime;
     state.forecastVisible = forecastVisible;
     state.forecast.applyOptions({ visible: forecastVisible });
-    state.forecastOverlay.bars = active && forecastVisible && props.showForecastOverlay !== false ? forecastResult.bars : [];
+    state.forecastOverlay.bars = forecastResult && forecastVisible && props.showForecastOverlay !== false ? forecastResult.bars : [];
     state.forecastOverlay.requestUpdate?.();
-  }, [forecastResult, forecastVisible, props.showForecastOverlay, anchor?.t]);
+  }, [forecastResult, forecastVisible, props.showForecastOverlay]);
 
   // Rebuild indicator series and panes after the indicator configuration changes.
   useEffect(() => {
@@ -642,7 +645,7 @@ export function Chart(props: ChartProps) {
     ? ""
     : props.forming?.t === bar.t
       ? " (forming)"
-      : forecastResult && forecastVisible && forecastResult.bars.some(item => item.t === bar.t)
+      : forecastResult && forecastVisible && forecastResult.bars.includes(bar)
         ? " (forecast)"
         : "";
 
@@ -672,6 +675,7 @@ export function Chart(props: ChartProps) {
       onRemoveIndicator={props.onRemoveIndicator}
       onOpenIndicatorSettings={props.onOpenIndicatorSettings}
       forecast={props.forecast}
+      forecastBarsSince={props.forecastBarsSince}
       forecastVisible={forecastVisible}
       forecastDisabledReason={props.forecastDisabledReason}
       onRunForecast={props.onRunForecast}

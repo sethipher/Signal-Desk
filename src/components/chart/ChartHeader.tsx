@@ -23,6 +23,7 @@ interface ChartHeaderProps {
   onRemoveIndicator(index: number): void;
   onOpenIndicatorSettings(index: number): void;
   forecast?: ForecastState;
+  forecastBarsSince?: number;
   forecastVisible: boolean;
   forecastDisabledReason?: string;
   onRunForecast(): void;
@@ -47,6 +48,7 @@ export function ChartHeader({
   onRemoveIndicator,
   onOpenIndicatorSettings,
   forecast,
+  forecastBarsSince,
   forecastVisible,
   forecastDisabledReason,
   onRunForecast,
@@ -68,15 +70,31 @@ export function ChartHeader({
           {mode}
         </span> */}
         {active && (
-          <button
-            type="button"
-            className="pointer-events-auto ml-auto"
-            disabled={Boolean(forecastDisabledReason) || forecast?.status === "running"}
-            title={forecastDisabledReason}
-            onClick={forecast?.status === "ready" ? onClearForecast : onRunForecast}
-          >
-            {forecast?.status === "ready" ? "Clear forecast" : "Forecast"}
-          </button>
+          forecast?.status === "ready" ? (
+            <div className="pointer-events-auto ml-auto flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={Boolean(forecastDisabledReason)}
+                title={forecastDisabledReason ?? "Run a new forecast from the latest candle"}
+                onClick={onRunForecast}
+              >
+                Re-run
+              </button>
+              <button type="button" onClick={onClearForecast}>
+                Clear forecast
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="pointer-events-auto ml-auto"
+              disabled={Boolean(forecastDisabledReason) || forecast?.status === "running"}
+              title={forecastDisabledReason}
+              onClick={onRunForecast}
+            >
+              Forecast
+            </button>
+          )
         )}
       </div>
 
@@ -87,6 +105,7 @@ export function ChartHeader({
           onRemove={onRemoveIndicator}
           onOpenSettings={onOpenIndicatorSettings}
           kronosForecast={forecast}
+          forecastBarsSince={forecastBarsSince}
           forecastVisible={forecastVisible}
           onToggleForecastVisible={onToggleForecastVisible}
           onOpenForecastSettings={onOpenForecastSettings}

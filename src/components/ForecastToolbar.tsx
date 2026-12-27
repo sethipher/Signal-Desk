@@ -11,11 +11,13 @@ export type ForecastState =
 // THE KRONOS FORCAST "INDICATOR"
 export function ForecastToolbar({
   forecast,
+  barsSince = 0,
   visible,
   onToggleVisible,
   onOpenSettings,
 }: {
   forecast: ForecastState;
+  barsSince?: number;
   visible: boolean;
   onToggleVisible(): void;
   onOpenSettings(): void;
@@ -32,9 +34,13 @@ export function ForecastToolbar({
     );
   }
 
+  const label = barsSince > 0
+    ? `Kronos forecast · 5 bars (${barsSince} ${barsSince === 1 ? "bar" : "bars"} ago)`
+    : "Kronos forecast · 5 bars";
+
   return (
     <ChartLegendRow
-      label="Kronos forecast · 5 bars"
+      label={label}
       color="var(--study-2)"
       hidden={!visible}
       role="status"

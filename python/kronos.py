@@ -1,11 +1,15 @@
 from functools import lru_cache
+import hashlib
+import json
 from math import isfinite
+from threading import Lock
 import traceback
 
 
 FIELDS = {"o": "open", "h": "high", "l": "low", "c": "close", "v": "volume"}
 MODEL = "NeoQuasar/Kronos-small"
 TOKENIZER = "NeoQuasar/Kronos-Tokenizer-base"
+_inference_lock = Lock()
 
 
 class ForecastError(ValueError):
@@ -78,19 +82,34 @@ def build_bars(predictions, future):
     return bars
 
 
+def input_seed(rows, history, future):
+    payload = json.dumps(
+        {"rows": rows, "history": history, "future": future},
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return int.from_bytes(hashlib.sha256(payload.encode("utf-8")).digest()[:8], "big") & 0x7FFF_FFFF_FFFF_FFFF
+
+
 def forecast(params):
     rows, history, future = validate(params)
     predictor = get_predictor()
     import pandas as pd
+    import torch
 
-    predictions = predictor.predict(
-        df=pd.DataFrame(rows),
-        x_timestamp=pd.Series(pd.to_datetime(history, unit="ms", utc=True)),
-        y_timestamp=pd.Series(pd.to_datetime(future, unit="ms", utc=True)),
-        pred_len=len(future),
-        sample_count=4,
-        verbose=False,
-    )
+    seed = input_seed(rows, history, future)
+    with _inference_lock:
+        torch.manual_seed(seed)
+        if torch.cuda.is_available():
+            torch.cuda.manual_seed_all(seed)
+        predictions = predictor.predict(
+            df=pd.DataFrame(rows),
+            x_timestamp=pd.Series(pd.to_datetime(history, unit="ms", utc=True)),
+            y_timestamp=pd.Series(pd.to_datetime(future, unit="ms", utc=True)),
+            pred_len=len(future),
+            sample_count=4,
+            verbose=False,
+        )
     return {
         "anchorTime": history[-1],
         "bars": build_bars(predictions, future),

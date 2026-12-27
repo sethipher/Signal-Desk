@@ -12,6 +12,7 @@ interface Props {
   onRemove(index: number): void;
   onOpenSettings(index: number): void;
   kronosForecast?: ForecastState;
+  forecastBarsSince?: number;
   forecastVisible: boolean;
   onToggleForecastVisible(): void;
   onOpenForecastSettings(): void;
@@ -23,6 +24,7 @@ export function ActiveIndicators({
   onRemove,
   onOpenSettings,
   kronosForecast,
+  forecastBarsSince,
   forecastVisible,
   onToggleForecastVisible,
   onOpenForecastSettings
@@ -51,6 +53,7 @@ export function ActiveIndicators({
           {kronosForecast && forecastReady && (
             <ForecastToolbar
               forecast={kronosForecast}
+              barsSince={forecastBarsSince}
               visible={forecastVisible}
               onToggleVisible={onToggleForecastVisible}
               onOpenSettings={onOpenForecastSettings}
