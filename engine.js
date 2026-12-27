@@ -6,7 +6,7 @@ const DeskEngine = (() => {
     sma: { name: "Simple moving average", label: "SMA", params: [["Length", 20, 1, 2000]] },
     ema: { name: "Exponential moving average", label: "EMA", params: [["Length", 50, 1, 2000]] },
     boll: { name: "Bollinger Bands", label: "Bands", params: [["Length", 20, 2, 2000], ["Deviation", 2, .1, 10, .1]] },
-    rsi: { name: "Relative strength index", label: "RSI", params: [["Length", 14, 2, 2000]] },
+    rsi: { name: "RSI", label: "RSI", params: [["Length", 14, 2, 2000]] },
     macd: { name: "MACD", label: "MACD", params: [["Fast", 12, 1, 2000], ["Slow", 26, 2, 2000], ["Signal", 9, 1, 2000]] },
     volume: { name: "Volume", label: "Volume", params: [] }
   };
