@@ -3,7 +3,7 @@ node_modules/
 
 # ── Build / packaging output ──────────────────────────────────────
 dist/
-dist-electron/
+electron/dist/
 release/
 python/dist/
 python/build/
