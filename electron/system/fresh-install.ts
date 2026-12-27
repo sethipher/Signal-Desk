@@ -10,7 +10,7 @@ const APP_EXE = 'Signal Desk.exe';
 const BACKEND_EXE = 'signaldesk-service.exe';
 
 function enabled(): boolean {
-  return app.isPackaged || process.env.POLY_FRESH_INSTALL_FORCE === '1';
+  return app.isPackaged || process.env.SIGNALDESK_FRESH_INSTALL_FORCE === '1';
 }
 
 function log(level: 'INFO' | 'WARNING' | 'ERROR', msg: string): void {
@@ -32,7 +32,7 @@ export function sleepSync(ms: number): void {
 
 interface ProcRow { ProcessId: number; ExecutablePath: string | null }
 
-/** Returns running Poly Trader (app + bundled backend) processes that do NOT
+/** Returns running Signal Desk (app + bundled backend) processes that do NOT
  *  belong to THIS install — i.e. an older version still running. Compared by
  *  install directory so our own already-running instance (same exe path) and
  *  our own backend are never matched. Windows-only; best-effort. */
@@ -85,7 +85,7 @@ function killPid(pid: number): void {
   } catch {   }
 }
 
-/** Terminate any older-version Poly Trader instance still running so this
+/** Terminate any older-version Signal Desk instance still running so this
  *  (newly-opened) version can claim the single-instance lock. Returns how many
  *  processes were killed. No-op on non-Windows / dev. */
 export function takeOverOtherInstances(): number {
@@ -98,7 +98,7 @@ export function takeOverOtherInstances(): number {
       killed++;
     }
     if (killed > 0) {
-      log('INFO', `took over from ${killed} stale Poly Trader process(es) from another install`);
+      log('INFO', `took over from ${killed} stale Signal Desk process(es) from another install`);
     }
   } catch (e: any) {
     log('WARNING', `instance takeover failed (non-fatal): ${e?.message || e}`);
