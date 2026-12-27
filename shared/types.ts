@@ -165,7 +165,11 @@ export interface SignalDeskApi {
   };
 }  
 
-
+/** Handlers the system-tray menu calls back into (electron/system/tray.ts). */
+export interface TrayHandlers {
+  openWindow: () => void;
+  quit: () => void;
+}
 
 declare global {
   interface Window {
