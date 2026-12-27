@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import engine from "../engine.js";
 import { Chart } from "./components/chart/Chart";
 import { Studies } from "./Studies";
-import { SettingsModal, buildForecastSettings, buildIndicatorSettings } from "./components/SettingsModal";
+import { SettingsModal, buildForecastSettings, buildIndicatorSettings, buildLevelSettings } from "./components/SettingsModal";
 import type { SettingsSchema } from "./components/SettingsModal";
 import { Sidebar } from "./components/SideBar";
 import { TopBar } from "./components/TopBar";
@@ -24,6 +24,7 @@ function ChartPane(
 		onPoint,
 		onCursorAnchor,
 		onDrawingChange,
+		onOpenDrawingSettings,
 		start,
 		drawings,
 		tool,
@@ -44,6 +45,7 @@ function ChartPane(
 		onCursorAnchor(anchor: Anchor | null): void;
 		start?: Anchor;
 		onDrawingChange(drawing: Drawing, replacement?: Drawing): void;
+		onOpenDrawingSettings(drawing: Drawing): void;
 		drawings: Drawing[];
 		tool: Tool;
 		reset: number;
@@ -87,6 +89,7 @@ function ChartPane(
 				onPoint={onPoint}
 				onCursorAnchor={onCursorAnchor}
 				onDrawingChange={onDrawingChange}
+				onOpenDrawingSettings={onOpenDrawingSettings}
 				loadOlder={data.loadOlder}
 				historyStatus={data.historyStatus}
 				historyError={data.historyError}
@@ -126,7 +129,8 @@ export default function App() {
 
 type SettingsTarget =
 	| { kind: "forecast" }
-	| { kind: "indicator"; paneIndex: number; indicatorIndex: number };
+	| { kind: "indicator"; paneIndex: number; indicatorIndex: number }
+	| { kind: "drawing"; key: string; drawing: Drawing };
 
 function Shell() {
 	const [state, setState] = useState(loadWorkspace);
@@ -155,7 +159,7 @@ function Shell() {
 	useEffect(() => {
 		const key = (event: KeyboardEvent) => {
 			if (dialog.current?.open || settingsTarget) return;
-			if (event.ctrlKey && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "j") {
+			if (!event.ctrlKey && !event.metaKey && event.altKey && !event.shiftKey && event.key.toLowerCase() === "j") {
 				event.preventDefault();
 				if (event.repeat) return;
 				setDraft(undefined);
@@ -319,16 +323,27 @@ function Shell() {
 		? null
 		: settingsTarget.kind === "forecast"
 			? buildForecastSettings(state.forecast, (forecast: ForecastSettings) => setState(previous => ({ ...previous, forecast })))
-			: (() => {
-				const study = state.panes[settingsTarget.paneIndex]?.indicators[settingsTarget.indicatorIndex];
-				if (!study) return null;
-				return buildIndicatorSettings(
-					`indicator:${settingsTarget.paneIndex}:${settingsTarget.indicatorIndex}`,
-					study,
-					settingsTarget.indicatorIndex,
-					updated => updateIndicator(settingsTarget.paneIndex, settingsTarget.indicatorIndex, updated)
-				);
-			})();
+			: settingsTarget.kind === "drawing"
+				? (() => {
+					const drawings = state.drawings[settingsTarget.key] ?? emptyDrawings;
+					const drawing = drawings.find(item => item === settingsTarget.drawing);
+					if (!drawing || drawing.kind !== "level") return null;
+					return buildLevelSettings(
+						`drawing:${settingsTarget.key}:${drawings.indexOf(drawing)}`,
+						drawing,
+						updated => changeDrawing(settingsTarget.key, drawing, updated)
+					);
+				})()
+				: (() => {
+					const study = state.panes[settingsTarget.paneIndex]?.indicators[settingsTarget.indicatorIndex];
+					if (!study) return null;
+					return buildIndicatorSettings(
+						`indicator:${settingsTarget.paneIndex}:${settingsTarget.indicatorIndex}`,
+						study,
+						settingsTarget.indicatorIndex,
+						updated => updateIndicator(settingsTarget.paneIndex, settingsTarget.indicatorIndex, updated)
+					);
+				})();
 
 	return (
 		<div className="flex h-full w-full flex-col">
@@ -373,6 +388,10 @@ function Shell() {
 										else if (hoveredAnchor.current?.index === index) hoveredAnchor.current = null;
 									}}
 									onDrawingChange={(drawing, replacement) => changeDrawing(drawingKey(item), drawing, replacement)}
+									onOpenDrawingSettings={drawing => {
+										activate(index);
+										setSettingsTarget({ kind: "drawing", key: drawingKey(item), drawing });
+									}}
 									start={draft?.index === index ? draft.start : undefined}
 									drawings={state.drawings[drawingKey(item)] ?? emptyDrawings}
 									tool={tool} reset={resets[index]} refresh={refreshes[index]} onTests={recordTests}

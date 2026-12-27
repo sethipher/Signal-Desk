@@ -76,13 +76,18 @@ export class TrendOverlay implements ISeriesPrimitive<Time> {
           if (drawing.kind === "trend") {
             const a = this.coordinates(drawing.start), b = this.coordinates(drawing.end);
             if (!a || !b) continue;
+            context.strokeStyle = color;
+            context.fillStyle = color;
             context.lineWidth = selected ? 2 : 1;
             line(a, b);
             if (selected) { dot(a, 4); dot(b, 4); }
           } else if (selected) {
             const y = this.series.priceToCoordinate(drawing.price);
             if (y === null) continue;
-            context.lineWidth = 2;
+            const lineColor = drawing.color || color;
+            context.strokeStyle = lineColor;
+            context.fillStyle = lineColor;
+            context.lineWidth = Math.max(drawing.width ?? 1, 2);
             line({ x: 0, y }, { x: mediaSize.width, y });
             dot({ x: mediaSize.width / 2, y }, 4);
           }

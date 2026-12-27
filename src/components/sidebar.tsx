@@ -29,8 +29,8 @@ const tools: ToolItem[] = [
     id: "level",
     label: "Horizontal level",
     description: "Horizontal level",
-    shortcut: ["Ctrl", "J"],
-    ariaShortcuts: "Control+J",
+    shortcut: ["Alt", "J"],
+    ariaShortcuts: "Alt+J",
   },
 ];
 

@@ -42,6 +42,7 @@ interface ChartProps {
   onPoint: (anchor: Anchor) => void; 
   onCursorAnchor?: (anchor: Anchor | null) => void;
   onDrawingChange: (drawing: Drawing, replacement?: Drawing) => void;
+  onOpenDrawingSettings?: (drawing: Drawing) => void;
   loadOlder?: () => void; 
   historyStatus?: string; 
   historyError?: boolean;
@@ -288,7 +289,7 @@ export function Chart(props: ChartProps) {
         const origin = candles.priceToCoordinate(drawing.price);
         const price = origin === null ? null : candles.coordinateToPrice(origin + dy);
         if (price === null) return;
-        trends.preview = { kind: "level", price };
+        trends.preview = { ...drawing, price };
         state.levels.get(drawing)?.applyOptions({ price });
       } else {
         const move = (anchor: Anchor) => {
@@ -597,7 +598,7 @@ export function Chart(props: ChartProps) {
     for (const drawing of props.drawings) {
       if (drawing.kind !== "level" || state.levels.has(drawing)) continue;
       state.levels.set(drawing, state.candles.createPriceLine({
-        price: drawing.price, color: cssColor("--primary"), lineWidth: 1, lineStyle: LineStyle.Solid, axisLabelVisible: true
+        price: drawing.price, color: drawing.color || cssColor("--primary"), lineWidth: drawing.width ?? 1, lineStyle: LineStyle.Solid, axisLabelVisible: true
       }));
     }
     if (state.trends.selected && !props.drawings.includes(state.trends.selected)) {
@@ -715,10 +716,18 @@ export function Chart(props: ChartProps) {
           <button
             type="button"
             data-slot="drawing-action"
-            disabled
+            disabled={selected.kind !== "level" || !props.onOpenDrawingSettings}
             aria-label="Drawing settings"
-            title="Drawing settings (coming soon)"
-            className="inline-grid place-items-center w-[22px] h-[22px] p-0 border border-transparent rounded-[4px] bg-transparent text-muted-foreground opacity-50 cursor-not-allowed"
+            title={selected.kind === "level" ? "Drawing settings" : "Drawing settings (coming soon)"}
+            className={
+              selected.kind === "level" && props.onOpenDrawingSettings
+                ? "inline-grid place-items-center w-[22px] h-[22px] p-0 border border-transparent rounded-[4px] bg-transparent text-muted-foreground cursor-pointer [transition:color_120ms_ease,background-color_120ms_ease,border-color_120ms_ease] hover:text-ink hover:bg-surface hover:border-rule"
+                : "inline-grid place-items-center w-[22px] h-[22px] p-0 border border-transparent rounded-[4px] bg-transparent text-muted-foreground opacity-50 cursor-not-allowed"
+            }
+            onClick={() => {
+              if (selected.kind !== "level" || !props.onOpenDrawingSettings) return;
+              props.onOpenDrawingSettings(selected);
+            }}
           >
             <Settings size={14} aria-hidden="true" />
           </button>

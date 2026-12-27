@@ -31,7 +31,7 @@ export interface Pane {
   strategies: Study[];
 }
 export interface Anchor { t: number; price: number }
-export type Drawing = { kind: "level"; price: number } | { kind: "trend"; start: Anchor; end: Anchor };
+export type Drawing = { kind: "level"; price: number; color?: string; width?: LineThickness } | { kind: "trend"; start: Anchor; end: Anchor };
 export type Tool = "pan" | "trend" | "level";
 export type Layout = 1 | 2 | 4;
 export interface ForecastSettings {

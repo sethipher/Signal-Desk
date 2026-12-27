@@ -47,7 +47,7 @@ import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { isMultiLineIndicator } from "../config/indicators.js";
 import { cssColor, defaultForecastSettings, studyToken } from "../model.js";
-import type { ForecastSettings, LineThickness, Study } from "../model.js";
+import type { Drawing, ForecastSettings, LineThickness, Study } from "../model.js";
 
 const THICKNESS_OPTIONS: LineThickness[] = [1, 2, 3, 4];
 const NUMBER_INPUT_CLASS =
@@ -60,7 +60,7 @@ export interface LineStyleItem {
   visible: boolean;
 }
 
-export type SettingsValue = boolean | number | string | LineStyleItem[];
+export type SettingsValue = boolean | number | string | LineStyleItem | LineStyleItem[];
 export type SettingsValues = Record<string, SettingsValue>;
 
 export type SettingsField =
@@ -92,6 +92,11 @@ export type SettingsField =
       key: string;
       kind: "style-list";
       itemLabel: string;
+    }
+  | {
+      key: string;
+      kind: "line-style";
+      label: string;
     }
   | {
       key: string;
@@ -143,6 +148,40 @@ export function buildForecastSettings(
     values: { showOverlay: settings.showOverlay },
     defaults: { showOverlay: defaultForecastSettings.showOverlay },
     onApply: values => onApply({ showOverlay: Boolean(values.showOverlay) }),
+  };
+}
+
+export function buildLevelSettings(
+  key: string,
+  drawing: Extract<Drawing, { kind: "level" }>,
+  onApply: (next: Extract<Drawing, { kind: "level" }>) => void
+): SettingsSchema {
+  const defaultColor = cssColor("--primary");
+  const style: LineStyleItem = {
+    value: drawing.price,
+    color: drawing.color || defaultColor,
+    width: drawing.width ?? 1,
+    visible: true,
+  };
+  return {
+    key,
+    title: "Horizontal level",
+    description: "Configure horizontal level color and line thickness.",
+    tabs: [
+      {
+        id: "style",
+        label: "Style",
+        fields: [{ key: "style", kind: "line-style", label: "Line" }],
+      },
+    ],
+    values: { style },
+    defaults: {
+      style: { value: drawing.price, color: defaultColor, width: 1, visible: true },
+    },
+    onApply: next => {
+      const updated = next.style as LineStyleItem;
+      onApply({ ...drawing, color: updated.color, width: updated.width });
+    },
   };
 }
 
@@ -293,17 +332,97 @@ export function SettingsModal({ settings, onClose }: Props) {
   );
 }
 
-function LineWaveIcon() {
+function LineWaveIcon({ width }: { width: LineThickness }) {
   return (
     <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
       <path
-        d="M1.5 9.5L5.2 5.2L10.3 10.8L14.5 6"
+        d="M2.5 9.5L5.8 5.2L10.2 10.8L13.5 6"
         stroke="currentColor"
-        strokeWidth="1.5"
+        strokeWidth={width}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
     </svg>
+  );
+}
+
+function LineStyleControls({
+  label,
+  color,
+  width,
+  onColorChange,
+  onWidthChange,
+}: {
+  label: string;
+  color: string;
+  width: LineThickness;
+  onColorChange(color: string): void;
+  onWidthChange(width: LineThickness): void;
+}) {
+  return (
+    <>
+      <label
+        title={`Pick color for ${label}`}
+        className="relative inline-flex h-8 w-22 cursor-pointer items-center gap-2.5 rounded-xl border border-input bg-input/30 pr-2.5 pl-1.5 transition-colors hover:bg-input/50 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30"
+      >
+        <span
+          className="size-5 shrink-0 rounded-md ring-1 ring-inset ring-foreground/20"
+          style={{ backgroundColor: color }}
+          aria-hidden="true"
+        />
+        <span
+          className="flex-1 rounded-full"
+          style={{ height: `${width}px`, backgroundColor: color }}
+          aria-hidden="true"
+        />
+        <input
+          type="color"
+          data-slot="settings-color-input"
+          aria-label={`${label} color`}
+          value={color}
+          onChange={event => onColorChange(event.target.value)}
+          className="absolute inset-0 size-full cursor-pointer opacity-0"
+        />
+      </label>
+
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              aria-label={`${label} line thickness`}
+              title="Line thickness"
+            />
+          }
+        >
+          <LineWaveIcon width={width} />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-32 bg-secondary ring-border">
+          <DropdownMenuGroup>
+            <DropdownMenuRadioGroup
+              value={String(width)}
+              onValueChange={value => onWidthChange(Number(value) as LineThickness)}
+            >
+              {THICKNESS_OPTIONS.map(option => (
+                <DropdownMenuRadioItem key={option} value={String(option)}>
+                  <span
+                    className="w-10 rounded-full"
+                    style={{
+                      height: `${option}px`,
+                      backgroundColor: color,
+                    }}
+                    aria-hidden="true"
+                  />
+                  <span className="tabular-nums">{option}px</span>
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
   );
 }
 
@@ -514,85 +633,29 @@ function SettingsForm({ settings, onClose }: { settings: SettingsSchema; onClose
                                 </FieldLabel>
                               </Field>
 
-                              <label
-                                title={`Pick color for ${rowLabel}`}
-                                className="relative inline-flex h-8 w-22 cursor-pointer items-center gap-2.5 rounded-xl border border-input bg-input/30 pr-2.5 pl-1.5 transition-colors hover:bg-input/50 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30"
-                              >
-                                <span
-                                  className="size-5 shrink-0 rounded-md ring-1 ring-inset ring-foreground/20"
-                                  style={{ backgroundColor: item.color }}
-                                  aria-hidden="true"
-                                />
-                                <span
-                                  className="flex-1 rounded-full"
-                                  style={{ height: `${item.width}px`, backgroundColor: item.color }}
-                                  aria-hidden="true"
-                                />
-                                <input
-                                  type="color"
-                                  data-slot="settings-color-input"
-                                  aria-label={`${rowLabel} color`}
-                                  value={item.color}
-                                  onChange={event => {
-                                    const nextColor = event.target.value;
-                                    setDraft(current => {
-                                      const list = Array.isArray(current[field.key])
-                                        ? [...(current[field.key] as LineStyleItem[])]
-                                        : [];
-                                      list[index] = { ...list[index], color: nextColor };
-                                      return { ...current, [field.key]: list };
-                                    });
-                                  }}
-                                  className="absolute inset-0 size-full cursor-pointer opacity-0"
-                                />
-                              </label>
-
-                              <DropdownMenu>
-                                <DropdownMenuTrigger
-                                  render={
-                                    <Button
-                                      type="button"
-                                      variant="outline"
-                                      size="icon"
-                                      aria-label={`${rowLabel} line thickness`}
-                                      title="Line thickness"
-                                    />
-                                  }
-                                >
-                                  <LineWaveIcon />
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end" className="w-32 bg-secondary ring-border">
-                                  <DropdownMenuGroup>
-                                    <DropdownMenuRadioGroup
-                                      value={String(item.width)}
-                                      onValueChange={value => {
-                                        const nextWidth = Number(value) as LineThickness;
-                                        setDraft(current => {
-                                          const list = Array.isArray(current[field.key])
-                                            ? [...(current[field.key] as LineStyleItem[])]
-                                            : [];
-                                          list[index] = { ...list[index], width: nextWidth };
-                                          return { ...current, [field.key]: list };
-                                        });
-                                      }}
-                                    >
-                                      {THICKNESS_OPTIONS.map(option => (
-                                        <DropdownMenuRadioItem key={option} value={String(option)}>
-                                          <span
-                                            className="w-10 rounded-full"
-                                            style={{
-                                              height: `${option}px`,
-                                              backgroundColor: item.color,
-                                            }}
-                                            aria-hidden="true"
-                                          />
-                                          <span className="tabular-nums">{option}px</span>
-                                        </DropdownMenuRadioItem>
-                                      ))}
-                                    </DropdownMenuRadioGroup>
-                                  </DropdownMenuGroup>
-                                </DropdownMenuContent>
-                              </DropdownMenu>
+                              <LineStyleControls
+                                label={rowLabel}
+                                color={item.color}
+                                width={item.width}
+                                onColorChange={nextColor => {
+                                  setDraft(current => {
+                                    const list = Array.isArray(current[field.key])
+                                      ? [...(current[field.key] as LineStyleItem[])]
+                                      : [];
+                                    list[index] = { ...list[index], color: nextColor };
+                                    return { ...current, [field.key]: list };
+                                  });
+                                }}
+                                onWidthChange={nextWidth => {
+                                  setDraft(current => {
+                                    const list = Array.isArray(current[field.key])
+                                      ? [...(current[field.key] as LineStyleItem[])]
+                                      : [];
+                                    list[index] = { ...list[index], width: nextWidth };
+                                    return { ...current, [field.key]: list };
+                                  });
+                                }}
+                              />
                             </div>
                           );
                         })}
@@ -601,6 +664,35 @@ function SettingsForm({ settings, onClose }: { settings: SettingsSchema; onClose
                             Add a length in the Inputs tab to style it.
                           </p>
                         )}
+                      </div>
+                    );
+                  }
+
+                  if (field.kind === "line-style") {
+                    const item = draft[field.key] as LineStyleItem;
+                    return (
+                      <div
+                        key={field.key}
+                        className="grid grid-cols-[84px_auto_auto] items-center gap-2.5"
+                      >
+                        <span className="text-sm font-normal">{field.label}</span>
+                        <LineStyleControls
+                          label={field.label}
+                          color={item.color}
+                          width={item.width}
+                          onColorChange={nextColor => {
+                            setDraft(current => ({
+                              ...current,
+                              [field.key]: { ...(current[field.key] as LineStyleItem), color: nextColor },
+                            }));
+                          }}
+                          onWidthChange={nextWidth => {
+                            setDraft(current => ({
+                              ...current,
+                              [field.key]: { ...(current[field.key] as LineStyleItem), width: nextWidth },
+                            }));
+                          }}
+                        />
                       </div>
                     );
                   }
