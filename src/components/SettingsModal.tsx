@@ -105,10 +105,18 @@ export type SettingsField =
       options: Record<string, string>;
     };
 
+export interface SettingsPreset {
+  id: string;
+  label: string;
+  description?: string;
+  values: SettingsValues;
+}
+
 export interface SettingsTab {
   id: string;
   label: string;
   fields: SettingsField[];
+  presets?: SettingsPreset[];
 }
 
 export interface SettingsSchema {
@@ -135,6 +143,26 @@ export function buildForecastSettings(
       {
         id: "inputs",
         label: "Inputs",
+        presets: [
+          {
+            id: "conservative",
+            label: "Conservative",
+            description: "Lower temperature and tighter nucleus sampling across 8 paths.",
+            values: { sampleCount: 8, temperature: 0.45, topP: 0.7 },
+          },
+          {
+            id: "balanced",
+            label: "Balanced",
+            description: "Default Kronos sampling settings.",
+            values: { sampleCount: 4, temperature: 1.0, topP: 0.9 },
+          },
+          {
+            id: "exploratory",
+            label: "Exploratory",
+            description: "Higher temperature and wider spread across 8 paths.",
+            values: { sampleCount: 8, temperature: 1.35, topP: 0.95 },
+          },
+        ],
         fields: [
           {
             key: "horizon",
@@ -586,6 +614,34 @@ function SettingsForm({ settings, onClose }: { settings: SettingsSchema; onClose
 
         {settings.tabs.map(tab => (
           <TabsContent key={tab.id} value={tab.id} className="min-h-[140px]">
+            {tab.presets && tab.presets.length > 0 && (
+              <div className="mb-3.5 flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Preset</span>
+                <div className="flex items-center gap-1" role="group" aria-label="Forecast presets">
+                  {tab.presets.map(preset => {
+                    const isActive = Object.entries(preset.values).every(
+                      ([key, val]) => draft[key] === val
+                    );
+                    return (
+                      <Button
+                        key={preset.id}
+                        type="button"
+                        size="xs"
+                        variant={isActive ? "default" : "outline"}
+                        title={preset.description}
+                        aria-pressed={isActive}
+                        onClick={() => {
+                          setError("");
+                          setDraft(current => ({ ...current, ...preset.values }));
+                        }}
+                      >
+                        {preset.label}
+                      </Button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             {tab.fields.length > 0 ? (
               <FieldGroup className="gap-3.5">
                 {tab.fields.map(field => {
