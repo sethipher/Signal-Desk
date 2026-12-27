@@ -25,7 +25,7 @@ export function ForecastToolbar({
   if (forecast.status !== "ready") {
     return (
       <div
-        className="text-muted-foreground text-[0.813rem] tabular-nums leading-[1.25] pointer-events-auto"
+        className="text-muted-foreground text-[0.813rem] tabular-nums leading-tight pointer-events-auto"
         data-forecast={forecast.status}
         role="status"
       >

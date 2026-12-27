@@ -468,7 +468,7 @@ export function SettingsModal({ settings, onClose }: Props) {
         if (!nextOpen) onClose();
       }}
     >
-      <DialogContent className="sm:max-w-[400px]">
+      <DialogContent className="sm:max-w-100">
         {settings && <SettingsForm key={settings.key} settings={settings} onClose={onClose} />}
       </DialogContent>
     </Dialog>
@@ -610,10 +610,10 @@ function SettingsForm({ settings, onClose }: { settings: SettingsSchema; onClose
             </TabsTrigger>
           ))}
         </TabsList>
-        <Separator className="mt-[3px] mb-4" />
+        <Separator className="mt-0.75 mb-4" />
 
         {settings.tabs.map(tab => (
-          <TabsContent key={tab.id} value={tab.id} className="min-h-[140px]">
+          <TabsContent key={tab.id} value={tab.id} className="min-h-35">
             {tab.presets && tab.presets.length > 0 && (
               <div className="mb-3.5 flex items-center justify-between gap-2">
                 <span className="text-xs font-medium text-muted-foreground">Preset</span>
