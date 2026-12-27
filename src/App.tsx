@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import engine from "../engine.js";
+import engine from "@/lib/engine.js";
 import { Chart } from "./components/chart/Chart";
 import { Studies } from "./Studies";
 import { SettingsModal, buildForecastSettings, buildIndicatorSettings, buildLevelSettings } from "./components/SettingsModal";
 import type { SettingsSchema } from "./components/SettingsModal";
+import { RightSidebar } from "./components/RightSidebar";
 import { Sidebar } from "./components/SideBar";
 import { TopBar } from "./components/TopBar";
 import { useMarket } from "./useMarket";
@@ -31,7 +32,7 @@ function ChartPane(
 		reset,
 		refresh,
 		onTests,
-		showForecastOverlay,
+		forecastSettings,
 		onOpenForecastSettings,
 		onToggleIndicator,
 		onRemoveIndicator,
@@ -51,7 +52,7 @@ function ChartPane(
 		reset: number;
 		refresh: number;
 		onTests(index: number, tests: StrategyResult[]): void;
-		showForecastOverlay: boolean;
+		forecastSettings: ForecastSettings;
 		onOpenForecastSettings(): void;
 		onToggleIndicator(indicatorIndex: number): void;
 		onRemoveIndicator(indicatorIndex: number): void;
@@ -60,7 +61,7 @@ function ChartPane(
 	const data = useMarket(pane, refresh);
 	const [forecastVisible, setForecastVisible] = useState(true);
 	const dataset = `${pane.symbol}:${pane.interval}:${pane.source}:${refresh}`;
-	const { current: forecast, barsSince: forecastBarsSince, disabledReason, run, clear } = useForecast(pane, dataset, data.bars, data.forming);
+	const { current: forecast, barsSince: forecastBarsSince, disabledReason, run, clear } = useForecast(pane, dataset, data.bars, data.forming, forecastSettings);
 	useEffect(() => {
 		if (!forecast) setForecastVisible(true);
 	}, [forecast]);
@@ -103,7 +104,8 @@ function ChartPane(
 				forecastBarsSince={forecastBarsSince}
 				forecastVisible={forecastVisible}
 				forecastDisabledReason={disabledReason}
-				showForecastOverlay={showForecastOverlay}
+				showForecastOverlay={forecastSettings.showOverlay}
+				showForecastIndicators={forecastSettings.showIndicators}
 				onRunForecast={() => { setForecastVisible(true); void run(); }}
 				onClearForecast={() => { clear(); setForecastVisible(true); }}
 				onToggleForecastVisible={() => setForecastVisible(current => !current)}
@@ -396,7 +398,7 @@ function Shell() {
 									start={draft?.index === index ? draft.start : undefined}
 									drawings={state.drawings[drawingKey(item)] ?? emptyDrawings}
 									tool={tool} reset={resets[index]} refresh={refreshes[index]} onTests={recordTests}
-									showForecastOverlay={state.forecast.showOverlay}
+									forecastSettings={state.forecast}
 									onOpenForecastSettings={() => setSettingsTarget({ kind: "forecast" })}
 									onToggleIndicator={indicatorIndex => toggleIndicator(index, indicatorIndex)}
 									onRemoveIndicator={indicatorIndex => removeIndicator(index, indicatorIndex)}
@@ -406,6 +408,7 @@ function Shell() {
 						</div>
 					</section>
 				</main>
+				<RightSidebar onOpenSettings={() => setSettingsTarget({ kind: "forecast" })} />
 				{(symbolError || notice) && <p className="workspace-notice" role="status">{symbolError || notice}</p>}
 				<Studies
 					open={panel}

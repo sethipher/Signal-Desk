@@ -6,24 +6,12 @@ import * as store from './system/settings-store';
 import { sleepSync, takeOverOtherInstances } from "./system/fresh-install";
 import { registerIpc } from "./ipc";
 import { pythonBackend } from "./system/python-backend";
+import { startMarketApiServer } from "./system/market-api";
+import type { MarketApiServer } from "./system/market-api";
 import { setStartWithWindows } from "./system/autostart";
 
-async function appUrl(): Promise<string> {
-  if (process.env.VITE_DEV_SERVER_URL) {
-    const devUrl = new URL(process.env.VITE_DEV_SERVER_URL);
-    if (devUrl.hostname === "localhost") devUrl.hostname = "127.0.0.1";
-    if (devUrl.protocol !== "http:" || devUrl.hostname !== "127.0.0.1") {
-      throw new Error("Signal Desk requires a local Vite server on 127.0.0.1.");
-    }
-    return devUrl.href;
-  }
-
-  const { preview } = await import("vite");
-  const server = await preview({ root: app.getAppPath() });
-  const url = server.resolvedUrls?.local[0];
-  if (!url) throw new Error("Vite did not provide a local Signal Desk URL.");
-  return url;
-}
+let marketServer: MarketApiServer | null = null;
+let appOriginUrl: string | null = null;
 
 process.env.DIST_ELECTRON = __dirname;
 process.env.DIST = join(__dirname, '..', 'dist');
@@ -106,12 +94,12 @@ function createMainWindow(): BrowserWindow {
   });
   mainWindow.webContents.on('will-navigate', (e, target) => {
     const dev = process.env['VITE_DEV_SERVER_URL'];
-    if ((dev && target.startsWith(dev)) || target.startsWith('file://')) return;
+    if ((dev && target.startsWith(dev)) || (appOriginUrl && target.startsWith(appOriginUrl)) || target.startsWith('file://')) return;
     e.preventDefault();
     if (/^https?:\/\//i.test(target)) void shell.openExternal(target);
   });
 
-  const url = process.env['VITE_DEV_SERVER_URL'];
+  const url = process.env['VITE_DEV_SERVER_URL'] || appOriginUrl;
   if (url) {
     void mainWindow.loadURL(url);
   } else {
@@ -192,7 +180,7 @@ function installCsp(): void {
           "default-src 'self'; script-src 'self'; " +
           "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
           "font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; " +
-          "connect-src 'self'",
+          "connect-src 'self' wss://ws-feed.exchange.coinbase.com",
         ],
       },
     });
@@ -207,6 +195,11 @@ async function bootstrap(): Promise<void> {
   // runVersionMaintenance();
 
   registerIpc();
+
+  if (!process.env['VITE_DEV_SERVER_URL']) {
+    marketServer = await startMarketApiServer({ staticDir: process.env.DIST! });
+    appOriginUrl = marketServer.url;
+  }
 
   installCsp();
   const state = store.load();
@@ -236,5 +229,6 @@ app.on('before-quit', () => {
   // stopDiscordRpc();
   // destroyTray();
   void pythonBackend.stop();
+  void marketServer?.close();
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.session.flushStorageData();
 });

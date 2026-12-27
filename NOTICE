@@ -1,0 +1,32 @@
+Signal Desk — Third-Party Attributions & Notices
+
+TradingView Lightweight Charts™
+  This product uses TradingView Lightweight Charts™ (Apache License 2.0).
+  https://www.tradingview.com/
+  https://tradingview.github.io/lightweight-charts/
+  Copyright (c) TradingView, Inc.
+
+Kronos Forecasting Model
+  Local candlestick forecasting uses NeoQuasar/Kronos-small and
+  NeoQuasar/Kronos-Tokenizer-base, downloaded via Hugging Face Hub.
+  https://huggingface.co/NeoQuasar/Kronos-small
+  https://huggingface.co/NeoQuasar/Kronos-Tokenizer-base
+  Please refer to the upstream model repository for its license terms.
+
+Market Data Providers
+  - Coinbase Exchange public WebSocket & REST API (crypto candles & trades)
+    https://docs.cdp.coinbase.com/exchange/docs/welcome
+  - Alpaca Markets historical bars API (U.S. stocks, requires user API keys)
+    https://alpaca.markets/
+  Signal Desk is not affiliated with, endorsed by, or sponsored by
+  TradingView, Coinbase, or Alpaca.
+
+Key Open-Source Dependencies
+  - Electron, React, Vite, TypeScript, Tailwind CSS
+  - Base UI (@base-ui/react), shadcn/ui, Lucide Icons, Inter Variable
+  - PyTorch, pandas, NumPy, einops, safetensors, huggingface_hub, tqdm
+
+Disclaimer
+  Signal Desk is provided for educational and research purposes only.
+  Forecasts and strategy backtests are experimental/simulated and do not
+  constitute financial, investment, or trading advice.

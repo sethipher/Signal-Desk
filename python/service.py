@@ -226,27 +226,6 @@ async def _shutdown() -> None:
 
 
 async def _main():
-    # send({"type": "event", "name": "backend:ready"})
-    # for line in sys.stdin:
-    #     try:
-    #         message = json.loads(line)
-    #     except ValueError:
-    #         continue
-    #     if not isinstance(message, dict) or message.get("type") != "rpc":
-    #         continue
-    #     request_id = message.get("id")
-    #     method = message.get("method")
-    #     if method == "shutdown":
-    #         return
-    #     if method == "ping":
-    #         await _h_ping()
-    #     elif method == "forecast":
-    #         if not forecast_lock.acquire(blocking=False):
-    #             await respond_err(str(request_id), "A forecast is already running.")
-    #             continue
-    #         threading.Thread(target=run_forecast, args=(request_id, message.get("params")), daemon=True).start()
-    #     else:
-    #         await respond_err(str(request_id), "Unknown Kronos request.")
     sys.stdout = io.TextIOWrapper(
         sys.stdout.buffer, encoding="utf-8", errors="replace", line_buffering=True
     )

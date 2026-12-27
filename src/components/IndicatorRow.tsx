@@ -1,5 +1,5 @@
 import { Eye, EyeOff, Settings, X } from "lucide-react";
-import engine from "../../engine.js";
+import engine from "@/lib/engine.js";
 import { getIndicatorActions, isMultiLineIndicator } from "../config/indicators.js";
 import { studyToken } from "../model.js";
 import type { Study } from "../model.js";

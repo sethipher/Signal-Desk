@@ -1,4 +1,4 @@
-import type { Bar, Interval, Study, StudyDefinition, StrategyResult, Parameter } from "./src/model";
+import type { Bar, Interval, Study, StudyDefinition, StrategyResult, Parameter } from "../model";
 
 declare const engine: {
   intervals: Record<Interval, number>;

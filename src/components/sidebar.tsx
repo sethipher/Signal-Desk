@@ -61,7 +61,7 @@ export function Sidebar({
   onUndo(): void;
 }) {
   return (
-    <nav className="drawing-tools min-w-[48px]" aria-label="Drawing tools">
+    <nav className="drawing-tools w-12 shrink-0" aria-label="Drawing tools">
       {tools.map(({ id, label, description, shortcut, ariaShortcuts }) => (
         <Tooltip key={id}>
           <TooltipTrigger

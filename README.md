@@ -4,44 +4,73 @@
 
 # Signal Desk
 
-**A free & open-source TradingView clone with prediction analysis.**
+**A free & open-source desktop charting workspace with local Kronos AI forecasting.**
 
-Same thing as TradingView, just with Kronos LLM model built in for forcasting a prediction. 
+Built with Electron, React, TypeScript, [TradingView Lightweight Charts™](https://www.tradingview.com/), and a local PyTorch backend running Kronos.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-6366F1)](LICENSE)
-&nbsp;[![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white)](#download)
-&nbsp;[![Status: beta](https://img.shields.io/badge/status-beta-F59E0B)](#download)
-&nbsp;[![Price: free](https://img.shields.io/badge/Price-free-EC4899)](#download)
-<br>
-<br>
-<a href="../../releases/latest"><img src="https://img.shields.io/badge/Download%20for%20Windows-Signal%20Desk-2563EB?style=for-the-badge&logo=windows&logoColor=white" alt="Download Polybot" /></a>
+&nbsp;[![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white)](#getting-started)
+&nbsp;[![Status: beta](https://img.shields.io/badge/status-beta-F59E0B)](#disclaimer)
+&nbsp;[![Price: free](https://img.shields.io/badge/Price-free-EC4899)](#license)
+<br />
+<br />
+<a href="../../releases/latest"><img src="https://img.shields.io/badge/Download%20for%20Windows-Signal%20Desk-2563EB?style=for-the-badge&logo=windows&logoColor=white" alt="Download Signal Desk" /></a>
 </div>
 
-Signal Desk is a local chart workspace for U.S. stocks and crypto. Double-click `Start Signal Desk.cmd` with Node.js 22.12 or later installed, then open [Signal Desk on this computer](http://127.0.0.1:8765). The launcher installs dependencies on the first run and starts Vite. A new workspace opens with live BTC-USD at 15-minute and one-hour intervals.
+> **Disclaimer:** Signal Desk is for educational and research purposes only. Nothing in this app—including Kronos forecasts or strategy backtests—is financial, investment, or trading advice. Signal Desk is not affiliated with TradingView, Coinbase, or Alpaca.
 
-The frontend uses React, TypeScript, and [TradingView Lightweight Charts™](https://tradingview.github.io/lightweight-charts/). Run `npm ci` once and `npm run dev` to develop locally. Use `npm run build` and then `npm run preview` to test the built app. Close the dev process before starting preview on the same port. Both Vite commands serve the market-data routes. Demo data and CSV imports work without an internet connection while Vite is running. See [NOTICE](NOTICE) for chart library attribution.
+## Features
 
-Use the top toolbar to choose one, two, or four charts and switch intervals with a single click. Click a chart to select it. The toolbar applies to the selected chart. Each chart has its own symbol, interval, data source, indicators, and strategies. Enter a ticker and press **Go**. Use the mouse wheel to zoom, drag to pan, and **Reset** to return to the latest candles. Drag the candles left to make additional blank space beyond the latest price. **Indicators** and **Strategies** open a panel over the chart. **Full screen** hides the browser chrome when supported. Browser storage keeps the layout and study settings across sessions at the same address.
+- **Charting & Layouts:** Single, split (2), or quad (4) chart panes with independent symbols, intervals (`1s`–`1D`), data sources, indicators, and strategies.
+- **Drawing Tools:** Trendlines and horizontal levels (`Alt+J`), undo, and persistent per-symbol drawings synced across timeframes and reloads.
+- **Indicators:** SMA, EMA (multi-line with per-line styling and visibility), Bollinger Bands, RSI, MACD, and Volume.
+- **Strategy Backtests:** EMA crossover, SMA crossover, RSI mean reversion, range breakout, and custom entry/exit rules with configurable fees.
+- **Local Kronos Forecasts:** Run `NeoQuasar/Kronos-small` locally via Python/PyTorch directly inside the chart:
+  - Sticky forecasts anchored on the run candle so you can watch live price play out against the projection.
+  - Deterministic input-seeded runs by default (toggleable for fresh random samples).
+  - Tunable **Forecast bars** (`1–24`), **Context candles** (`128–512`), **Samples** (`1–16`), **Temperature**, **Top-p**, **Include forming candle**, and overlay display via the right sidebar settings gear.
+  - Dashed/dotted projected continuations for active line indicators (`SMA`, `EMA`, `BOLL`, `RSI`, `MACD`) across the forecast horizon.
 
-Use the left toolbar to draw. Select **Trendline** and click two points in the price chart. Select **Horizontal level** or press **Ctrl+J**, then click the desired price. **Esc** cancels and **Undo last drawing** removes the most recent drawing for the active symbol and data source. Completed drawings are shared by panes with the same symbol and source, and remain anchored across timeframes and reloads. If your browser reserves Ctrl+J, use the toolbar button.
+## Getting Started
 
-## Market data
+Requires **Node.js 22.12+** (and Python for local Kronos forecasts — `npm run predev` sets up `python/.venv`).
 
-- **Demo** candles are simulated. They let you try both markets and all studies offline.
-- **Market** streams crypto trades through the public [Coinbase Exchange WebSocket](https://docs.cdp.coinbase.com/exchange/websocket-feed/channels) and refreshes official candles and volume about every 30 seconds from [Coinbase Exchange candles](https://docs.cdp.coinbase.com/api-reference/exchange-api/rest-api/products/get-product-candles). The forming candle updates with incoming trade prices. Indicators and backtests use closed candles. **Live** indicates the stream is connected and receiving prices. U.S. stocks use [Alpaca's historical bars API](https://docs.alpaca.markets/us/reference/stockbars) with the consolidated SIP feed requested at least 16 minutes behind real time. Use **Refresh** to request a stock update.
-- **CSV** works offline. Set the chart ticker first, then choose **Market data** and import a file with the columns `time,open,high,low,close,volume`. Dates may be YYYY-MM-DD or ISO timestamps with a timezone. The chart uses the candle interval already present in the file. Change the symbol before importing a new file for a different ticker.
-
-For Alpaca, create a local file named `.env` alongside the launcher with these two lines. Replace the placeholders on your machine and restart Vite.
-
-```dotenv
-APCA_API_KEY_ID=your_key_id
-APCA_API_SECRET_KEY=your_secret_key
+```bash
+npm ci
+npm run dev      # starts Vite on 127.0.0.1:8765 and launches Electron
 ```
 
-Keep `.env` private. The Vite market-data middleware reads the keys and sends them only to Alpaca. Saved layouts and drawings use the same browser storage as before when you keep the default address.
+Other useful commands:
 
-## Indicators and strategies
+```bash
+npm run typecheck
+npm run build    # typecheck + build renderer and Electron entry
+npm run preview  # serve built renderer (stop dev server first if sharing port)
+```
 
-Add any number of instances per chart. Indicators include SMA, EMA, Bollinger Bands, RSI, MACD, and Volume. Moving averages and bands overlay price. RSI, MACD, and Volume have their own scales.
+## Market Data
 
-Strategies include EMA crossover, SMA crossover, RSI mean reversion, and range breakout. **Custom entry and exit** lets you mix EMA, range, and RSI signals. Each instance has configurable parameters and fees. A backtest runs independently across the loaded candles and shows return, closed trades, wins, drawdown, and entry and exit markers. The model uses long-only positions with full equity. It evaluates signals at candle close, fills at the next candle's open, and values any final open position at the last close. It includes configurable fees and omits slippage. The workspace runs rule-based backtests. Pine Script and order execution are outside this version.
+- **Demo:** Simulated candles for offline testing of markets, indicators, backtests, and forecasts.
+- **Market (Crypto):** Live trades via the public [Coinbase Exchange WebSocket](https://docs.cdp.coinbase.com/exchange/websocket-feed/channels) reconciled with [Coinbase Exchange REST candles](https://docs.cdp.coinbase.com/api-reference/exchange-api/rest-api/products/get-product-candles). No API keys required.
+- **Market (U.S. Stocks):** Historical bars via [Alpaca Markets](https://docs.alpaca.markets/us/reference/stockbars) (SIP feed delayed ~16 minutes). Requires your own keys in a local `.env` file:
+
+  ```dotenv
+  APCA_API_KEY_ID=your_key_id
+  APCA_API_SECRET_KEY=your_secret_key
+  ```
+
+- **CSV:** Works offline with columns `time,open,high,low,close,volume` (`YYYY-MM-DD` or ISO timestamps).
+
+Keep `.env` private and never commit API keys.
+
+## Credits & Attributions
+
+See [NOTICE](NOTICE) for full third-party attributions (also available inside the app via the **`?`** button in the right sidebar).
+
+- **[TradingView Lightweight Charts™](https://www.tradingview.com/)** — charting library (Apache License 2.0)
+- **[Kronos](https://huggingface.co/NeoQuasar/Kronos-small)** — local forecasting model (`NeoQuasar/Kronos-small` & `NeoQuasar/Kronos-Tokenizer-base`)
+- **[Coinbase Exchange](https://docs.cdp.coinbase.com/exchange/docs/welcome)** & **[Alpaca Markets](https://alpaca.markets/)** — market data APIs
+
+## License
+
+Signal Desk is intended for release under the MIT License (add your `LICENSE` file before publishing). Third-party libraries and models remain governed by their own licenses.

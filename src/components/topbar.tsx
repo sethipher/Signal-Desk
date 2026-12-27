@@ -1,4 +1,4 @@
-import engine from "../../engine.js";
+import engine from "@/lib/engine.js";
 import { supportsSecondInterval } from "../model.js";
 import type { Interval, Layout, Pane, Source, StudyTab } from "../model.js";
 

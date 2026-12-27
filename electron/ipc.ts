@@ -66,9 +66,21 @@ export function registerIpc(): void {
         if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame) {
             return { ok: false, message: "Forecasts are available from the chart window." };
         }
-        if (!request || !Array.isArray(request.bars) || request.bars.length < 128 || request.bars.length > 256
-            || !Array.isArray(request.futureTimes) || request.futureTimes.length !== 5) {
-            return { ok: false, message: "A forecast needs 128 to 256 closed candles and five future timestamps." };
+        if (!request || !Array.isArray(request.bars) || request.bars.length < 128 || request.bars.length > 512
+            || !Array.isArray(request.futureTimes) || request.futureTimes.length < 1 || request.futureTimes.length > 24) {
+            return { ok: false, message: "A forecast needs 128 to 512 candles and 1 to 24 future timestamps." };
+        }
+        if (request.sampleCount !== undefined && (!Number.isInteger(request.sampleCount) || request.sampleCount < 1 || request.sampleCount > 16)) {
+            return { ok: false, message: "Sample count must be a whole number between 1 and 16." };
+        }
+        if (request.temperature !== undefined && (typeof request.temperature !== "number" || !Number.isFinite(request.temperature) || request.temperature < 0.1 || request.temperature > 2)) {
+            return { ok: false, message: "Temperature must be between 0.1 and 2." };
+        }
+        if (request.topP !== undefined && (typeof request.topP !== "number" || !Number.isFinite(request.topP) || request.topP < 0.1 || request.topP > 1)) {
+            return { ok: false, message: "Top-p must be between 0.1 and 1." };
+        }
+        if (request.deterministic !== undefined && typeof request.deterministic !== "boolean") {
+            return { ok: false, message: "Deterministic seed must be true or false." };
         }
         if (forecastPending) return { ok: false, message: "A forecast is already running. Try again when it finishes." };
         forecastPending = true;

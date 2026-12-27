@@ -34,9 +34,11 @@ export function ForecastToolbar({
     );
   }
 
+  const count = forecast.result.bars.length;
+  const baseLabel = `Kronos forecast · ${count} ${count === 1 ? "bar" : "bars"}`;
   const label = barsSince > 0
-    ? `Kronos forecast · 5 bars (${barsSince} ${barsSince === 1 ? "bar" : "bars"} ago)`
-    : "Kronos forecast · 5 bars";
+    ? `${baseLabel} (${barsSince} ${barsSince === 1 ? "bar" : "bars"} ago)`
+    : baseLabel;
 
   return (
     <ChartLegendRow

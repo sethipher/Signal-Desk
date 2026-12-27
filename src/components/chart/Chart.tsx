@@ -8,7 +8,7 @@ import type {
   IChartApi, IPriceLine, ISeriesMarkersPluginApi,
   Logical, MouseEventParams, SeriesMarker, Time
 } from "lightweight-charts";
-import engine from "../../../engine.js";
+import engine from "@/lib/engine.js";
 import { isIndicatorLegendDisabled, isMultiLineIndicator, isSubPaneIndicator } from "../../config/indicators.js";
 import { cssColor, formatPrice, studyToken } from "../../model.js";
 import type { Anchor, Drawing, Interval, StrategyResult, Study, Tool } from "../../model.js";
@@ -57,6 +57,7 @@ interface ChartProps {
   forecastVisible?: boolean;
   forecastDisabledReason?: string;
   showForecastOverlay?: boolean;
+  showForecastIndicators?: boolean;
   onRunForecast: () => void;
   onClearForecast: () => void;
   onToggleForecastVisible: () => void;
@@ -71,7 +72,8 @@ interface ChartInstance {
   forecastOverlay: ForecastOverlay;
   forecastBars: Bar[];
   forecastVisible: boolean;
-  studies: Subplot[]; 
+  studies: Subplot[];
+  forecastStudies: Subplot[];
   sourceBars: Bar[]; 
   displayed: Bar[]; 
   dataset: string; 
@@ -80,6 +82,41 @@ interface ChartInstance {
   restoreRange?: { from: number; to: number };
   select: (drawing?: Drawing) => void;
   cancelDrag: () => void;
+}
+
+function withAlpha(color: string, alphaHex: string) {
+  const hex = color.trim();
+  if (/^#[0-9a-f]{6}$/i.test(hex)) return hex + alphaHex;
+  if (/^#[0-9a-f]{8}$/i.test(hex)) return hex.slice(0, 7) + alphaHex;
+  if (/^#[0-9a-f]{3}$/i.test(hex)) {
+    return `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}${alphaHex}`;
+  }
+  return color;
+}
+
+function syncForecastStudies(state: ChartInstance, history: Bar[], forecastBars: Bar[], visible: boolean) {
+  if (!state.forecastStudies.length) return;
+  const lastHistoryTime = history.at(-1)?.t ?? -Infinity;
+  const futureBars = visible && forecastBars.length
+    ? forecastBars.filter(bar => bar.t > lastHistoryTime)
+    : [];
+  if (!history.length || !futureBars.length) {
+    for (const item of state.forecastStudies) item.series.setData([]);
+    return;
+  }
+  const combined = [...history, ...futureBars];
+  const startIndex = history.length - 1;
+  const results = new Map<Study, ReturnType<typeof engine.series>>();
+  for (const { study, series, line } of state.forecastStudies) {
+    if (!results.has(study)) results.set(study, engine.series(combined, study));
+    const values = results.get(study)?.[line] ?? [];
+    const points: Array<{ time: Time; value: number }> = [];
+    for (let i = startIndex; i < combined.length; i++) {
+      const value = values[i];
+      if (value != null) points.push({ time: utc(combined[i].t), value });
+    }
+    series.setData(points);
+  }
 }
 
 function assignIndicatorPanes(indicators: Study[]) {
@@ -249,7 +286,7 @@ export function Chart(props: ChartProps) {
       trends.requestUpdate?.();
     };
     const state: ChartInstance = {
-      chart, candles, forecast, forecastOverlay, forecastBars: [], forecastVisible: true, markerLayer, trends, studies: [], sourceBars: [], displayed: [], dataset: "",
+      chart, candles, forecast, forecastOverlay, forecastBars: [], forecastVisible: true, markerLayer, trends, studies: [], forecastStudies: [], sourceBars: [], displayed: [], dataset: "",
       levels: new Map(), rangeReady: false, select, cancelDrag
     };
     instance.current = state;
@@ -447,8 +484,11 @@ export function Chart(props: ChartProps) {
     const state = instance.current;
     if (!state) return;
     for (const item of state.studies) state.chart.removeSeries(item.series);
+    for (const item of state.forecastStudies) state.chart.removeSeries(item.series);
     state.studies = [];
+    state.forecastStudies = [];
     const assigned = assignIndicatorPanes(props.indicators);
+    const showForecastStudies = forecastVisible && props.showForecastIndicators !== false;
     for (const { study, index: i, pane } of assigned) {
       const color = cssColor(studyToken(i));
       const visible = !study.hidden;
@@ -463,14 +503,25 @@ export function Chart(props: ChartProps) {
           : 1;
         for (let line = 0; line < lines; line++) {
           const lineVisible = visible && !(multiLine && study.hiddenLines?.[line]);
+          const lineColor = multiLine ? (study.colors?.[line] || cssColor(studyToken(i + line))) : color;
+          const lineWidth = multiLine ? (study.widths?.[line] ?? 1) : 1;
+          const baseStyle = multiLine ? LineStyle.Solid : line === 1 ? LineStyle.Dashed : LineStyle.Solid;
           const series = state.chart.addSeries(LineSeries, {
-            color: multiLine ? (study.colors?.[line] || cssColor(studyToken(i + line))) : color,
+            color: lineColor,
             visible: lineVisible,
-            lineWidth: multiLine ? (study.widths?.[line] ?? 1) : 1,
-            lineStyle: multiLine ? LineStyle.Solid : line === 1 ? LineStyle.Dashed : LineStyle.Solid,
+            lineWidth,
+            lineStyle: baseStyle,
             crosshairMarkerVisible: false, priceLineVisible: false, lastValueVisible: false
           }, pane);
           state.studies.push({ study, series, line });
+          const forecastSeries = state.chart.addSeries(LineSeries, {
+            color: withAlpha(lineColor, "b3"),
+            visible: lineVisible && showForecastStudies,
+            lineWidth,
+            lineStyle: baseStyle === LineStyle.Dashed ? LineStyle.Dotted : LineStyle.Dashed,
+            crosshairMarkerVisible: false, priceLineVisible: false, lastValueVisible: false
+          }, pane);
+          state.forecastStudies.push({ study, series: forecastSeries, line });
         }
       }
     }
@@ -529,6 +580,23 @@ export function Chart(props: ChartProps) {
     }
   }, [props.indicators, props.bars]);
 
+  // Project active line indicators across the remaining forecast horizon.
+  useEffect(() => {
+    const state = instance.current;
+    if (!state) return;
+    const show = forecastVisible && props.showForecastIndicators !== false;
+    for (const { study, series, line } of state.forecastStudies) {
+      const multiLine = isMultiLineIndicator(study.kind);
+      series.applyOptions({ visible: show && !study.hidden && !(multiLine && study.hiddenLines?.[line]) });
+    }
+    syncForecastStudies(
+      state,
+      state.displayed.length ? state.displayed : props.bars,
+      forecastResult?.bars ?? [],
+      show
+    );
+  }, [props.indicators, props.bars, forecastResult, forecastVisible, props.showForecastIndicators]);
+
   // Update the live candle and indicator data as the in-progress bar changes.
   useEffect(() => {
     const state = instance.current;
@@ -550,7 +618,13 @@ export function Chart(props: ChartProps) {
       const value = results.get(study)?.[line]?.at(-1);
       if (value != null) series.update({ time: utc(bar.t), value });
     }
-  }, [props.forming, props.bars, props.indicators]);
+    syncForecastStudies(
+      state,
+      state.displayed,
+      state.forecastBars,
+      state.forecastVisible && props.showForecastIndicators !== false
+    );
+  }, [props.forming, props.bars, props.indicators, props.showForecastIndicators]);
 
   // Initialize or restore the visible range and refresh trend overlay geometry.
   useEffect(() => {

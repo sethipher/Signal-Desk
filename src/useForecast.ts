@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import engine from "../engine.js";
+import engine from "@/lib/engine.js";
 import type { Bar, ForecastResult } from "@shared/types";
-import type { Pane } from "./model";
+import type { ForecastSettings, Pane } from "./model";
 
 type ForecastState = { key: string } & (
   { status: "running" }
@@ -9,20 +9,27 @@ type ForecastState = { key: string } & (
   | { status: "error"; message: string }
 );
 
-function futureTimes(pane: Pane, anchor: number) {
+function futureTimes(pane: Pane, anchor: number, count: number) {
   const step = engine.intervals[pane.interval] * 1000;
   const times: number[] = [];
-  for (let time = anchor + step; times.length < 5; time += step) {
+  for (let time = anchor + step; times.length < count; time += step) {
     if (pane.source !== "demo" || engine.isDemoBarTime(pane.symbol, pane.interval, time)) times.push(time);
   }
   return times;
 }
 
-export function useForecast(pane: Pane, dataset: string, bars: Bar[], forming: Bar | null = null) {
+export function useForecast(
+  pane: Pane,
+  dataset: string,
+  bars: Bar[],
+  forming: Bar | null,
+  settings: ForecastSettings
+) {
   const [state, setState] = useState<ForecastState>();
   const lastClosed = bars.at(-1);
   const hasForming = Boolean(
-    forming
+    settings.includeForming
+      && forming
       && Number.isFinite(forming.t)
       && forming.t % 1000 === 0
       && (!lastClosed || forming.t > lastClosed.t)
@@ -50,7 +57,14 @@ export function useForecast(pane: Pane, dataset: string, bars: Bar[], forming: B
     const pending = { key: dataset, status: "running" } as const;
     setState(pending);
     try {
-      const response = await api.run({ bars: contextBars.slice(-256), futureTimes: futureTimes(pane, anchor.t) });
+      const response = await api.run({
+        bars: contextBars.slice(-settings.contextLength),
+        futureTimes: futureTimes(pane, anchor.t, settings.horizon),
+        sampleCount: settings.sampleCount,
+        temperature: settings.temperature,
+        topP: settings.topP,
+        deterministic: settings.deterministic,
+      });
       if (!response.ok || !response.data) throw new Error(response.message || "Kronos forecast failed.");
       const result = response.data;
       setState(previous => previous === pending ? { key: dataset, status: "ready", result } : previous);

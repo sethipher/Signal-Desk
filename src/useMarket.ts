@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import engine from "../engine.js";
+import engine from "@/lib/engine.js";
 import type { Pane } from "./model";
 import type { Bar } from "@shared/types";
 interface ChartData {

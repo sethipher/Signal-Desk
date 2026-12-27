@@ -64,6 +64,10 @@ export interface Bar {
 export interface ForecastRequest {
   bars: Bar[];
   futureTimes: number[];
+  sampleCount?: number;
+  temperature?: number;
+  topP?: number;
+  deterministic?: boolean;
 }
 
 export interface ForecastResult {

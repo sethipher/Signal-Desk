@@ -21,11 +21,27 @@ def valid_time(value):
     return type(value) is int and 0 < value <= 9_223_372_036_854 and value % 1000 == 0
 
 
+def parse_int(value, default, minimum, maximum, label):
+    if value is None:
+        return default
+    if type(value) is not int or not minimum <= value <= maximum:
+        raise ForecastError(f"{label} must be a whole number between {minimum} and {maximum}.")
+    return value
+
+
+def parse_float(value, default, minimum, maximum, label):
+    if value is None:
+        return default
+    if type(value) not in (int, float) or not isfinite(value) or not minimum <= float(value) <= maximum:
+        raise ForecastError(f"{label} must be between {minimum} and {maximum}.")
+    return float(value)
+
+
 def validate(params):
     bars = params.get("bars") if isinstance(params, dict) else None
     future = params.get("futureTimes") if isinstance(params, dict) else None
-    if not isinstance(bars, list) or not 128 <= len(bars) <= 256 or not isinstance(future, list) or len(future) != 5:
-        raise ForecastError("A forecast needs 128 to 256 closed candles and five future timestamps.")
+    if not isinstance(bars, list) or not 128 <= len(bars) <= 512 or not isinstance(future, list) or not 1 <= len(future) <= 24:
+        raise ForecastError("A forecast needs 128 to 512 candles and 1 to 24 future timestamps.")
     times = []
     rows = []
     for bar in bars:
@@ -39,7 +55,20 @@ def validate(params):
     timestamps = times + future
     if not all(valid_time(t) for t in future) or any(a >= b for a, b in zip(timestamps, timestamps[1:])):
         raise ForecastError("Candle and forecast timestamps must be in ascending order.")
-    return rows, times, future
+    sample_count = parse_int(params.get("sampleCount"), 4, 1, 16, "Sample count")
+    temperature = parse_float(params.get("temperature"), 1.0, 0.1, 2.0, "Temperature")
+    top_p = parse_float(params.get("topP"), 0.9, 0.1, 1.0, "Top-p")
+    deterministic = params.get("deterministic")
+    if deterministic is None:
+        deterministic = True
+    elif type(deterministic) is not bool:
+        raise ForecastError("Deterministic seed must be true or false.")
+    return rows, times, future, {
+        "sample_count": sample_count,
+        "temperature": temperature,
+        "top_p": top_p,
+        "deterministic": deterministic,
+    }
 
 
 @lru_cache(maxsize=1)
@@ -82,9 +111,16 @@ def build_bars(predictions, future):
     return bars
 
 
-def input_seed(rows, history, future):
+def input_seed(rows, history, future, options):
     payload = json.dumps(
-        {"rows": rows, "history": history, "future": future},
+        {
+            "rows": rows,
+            "history": history,
+            "future": future,
+            "sampleCount": options["sample_count"],
+            "temperature": options["temperature"],
+            "topP": options["top_p"],
+        },
         sort_keys=True,
         separators=(",", ":"),
     )
@@ -92,22 +128,27 @@ def input_seed(rows, history, future):
 
 
 def forecast(params):
-    rows, history, future = validate(params)
+    rows, history, future, options = validate(params)
     predictor = get_predictor()
     import pandas as pd
     import torch
 
-    seed = input_seed(rows, history, future)
     with _inference_lock:
-        torch.manual_seed(seed)
-        if torch.cuda.is_available():
-            torch.cuda.manual_seed_all(seed)
+        if options["deterministic"]:
+            seed = input_seed(rows, history, future, options)
+            torch.manual_seed(seed)
+            if torch.cuda.is_available():
+                torch.cuda.manual_seed_all(seed)
+        else:
+            torch.seed()
         predictions = predictor.predict(
             df=pd.DataFrame(rows),
             x_timestamp=pd.Series(pd.to_datetime(history, unit="ms", utc=True)),
             y_timestamp=pd.Series(pd.to_datetime(future, unit="ms", utc=True)),
             pred_len=len(future),
-            sample_count=4,
+            T=options["temperature"],
+            top_p=options["top_p"],
+            sample_count=options["sample_count"],
             verbose=False,
         )
     return {

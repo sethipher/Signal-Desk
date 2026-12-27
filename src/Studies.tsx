@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { XIcon } from "lucide-react";
-import engine from "../engine.js";
+import engine from "@/lib/engine.js";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
