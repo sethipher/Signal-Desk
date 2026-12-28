@@ -45,22 +45,8 @@ Thumbs.db
 *.tmp
 .tmp/
 .idea/
-
-# ── Internal docs — kept locally, NOT for the public repo ─────────
-# (marketing strategy, internal SWOT, AI scratchpad — contain private
-# handles / business notes / references to a private sibling project)
-AI_CONTEXT.md
-MARKETING.md
-PROS_AND_CONS.md
-
-# Local-only simulation / animation-testing copy of the app (NEVER pushed to git)
-simulation/
-
+.vscode/
 tsconfig.tsbuildinfo
 
-.vscode/
-
-inspo
+# Local design references
 inspo/
-/inspo/
-/inspo/*
