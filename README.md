@@ -10,7 +10,7 @@ A TradingView-style candlestick charting workspace built with Electron, React, T
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-6366F1)](LICENSE)
 &nbsp;[![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white)](#getting-started)
-&nbsp;[![Status: beta](https://img.shields.io/badge/status-beta-F59E0B)](#disclaimer)
+&nbsp;[![Status: beta](https://img.shields.io/badge/status-beta-F59E0B)](DISCLAIMER.md)
 &nbsp;[![Price: free](https://img.shields.io/badge/Price-free-EC4899)](#license)
 <br />
 <br />
@@ -28,7 +28,7 @@ A TradingView-style candlestick charting workspace built with Electron, React, T
 - **Local Kronos Forecasts:** Run `NeoQuasar/Kronos-small` locally via Python/PyTorch directly inside the chart:
   - Sticky forecasts anchored on the run candle so you can watch live price play out against the projection.
   - Deterministic input-seeded runs by default (toggleable for fresh random samples).
-  - Tunable **Forecast bars** (`1–24`), **Context candles** (`128–512`), **Samples** (`1–16`), **Temperature**, **Top-p**, **Include forming candle**, and overlay display via the right sidebar settings gear.
+  - Tunable **Forecast bars** (`1–24`), **Context candles** (`128–512`), **Samples** (`1–16`), **Temperature**, **Top-p**, **Include forming candle**, and overlay display via the forecast toolbar gear (or **Settings → General → Configure**).
   - Dashed/dotted projected continuations for active line indicators (`SMA`, `EMA`, `BOLL`, `RSI`, `MACD`) across the forecast horizon.
   - *First run downloads `NeoQuasar/Kronos-small` and `NeoQuasar/Kronos-Tokenizer-base` from Hugging Face Hub and caches them locally (requires an internet connection the first time).*
 
@@ -69,4 +69,4 @@ See [NOTICE](NOTICE) for full third-party attributions (also available inside th
 
 ## License
 
-Signal Desk is licensed under the [MIT License](LICENSE). Third-party libraries and models remain governed by their own licenses (see [NOTICE](NOTICE)).
+Signal Desk is licensed under the [MIT License](LICENSE). Third-party libraries and models remain governed by their own licenses (see [NOTICE](NOTICE)). See [DISCLAIMER.md](DISCLAIMER.md), [CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md) for project policies.
