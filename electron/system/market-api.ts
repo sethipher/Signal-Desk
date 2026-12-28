@@ -46,8 +46,8 @@ const pending = new Map<string, Promise<any>>();
 
 class DataError extends Error {}
 
-function getCredentials(): MarketCredentials {
-  const { key, secret } = getAlpacaCredentials();
+async function getCredentials(): Promise<MarketCredentials> {
+  const { key, secret } = await getAlpacaCredentials();
   return { key, secret };
 }
 
@@ -57,14 +57,14 @@ export function clearMarketCache(): void {
   }
 }
 
-export function getMarketCredentialsStatus(): ActionResult<MarketCredentialsStatus> {
-  return { ok: true, data: getCredentialsStatus() };
+export async function getMarketCredentialsStatus(): Promise<ActionResult<MarketCredentialsStatus>> {
+  return { ok: true, data: await getCredentialsStatus() };
 }
 
 export async function testAlpacaCredentials(override?: AlpacaCredentialsRequest): Promise<ActionResult> {
   const creds = override
     ? { key: override.keyId.trim(), secret: override.secretKey.trim() }
-    : getCredentials();
+    : await getCredentials();
   if (!creds.key || !creds.secret) {
     return { ok: false, message: "Enter both an Alpaca Key ID and Secret Key." };
   }
@@ -206,8 +206,8 @@ function cached<T>(key: string, duration: number, load: (now: number) => Promise
   return task;
 }
 
-export function getMarketStatus(): ActionResult<MarketStatus> {
-  const { key, secret } = getCredentials();
+export async function getMarketStatus(): Promise<ActionResult<MarketStatus>> {
+  const { key, secret } = await getCredentials();
   return { ok: true, data: { stockConfigured: Boolean(key && secret) } };
 }
 
@@ -245,7 +245,7 @@ export async function getMarketBars(request: MarketBarsRequest): Promise<ActionR
       }
       return symbol.includes("-")
         ? cryptoBars(symbol, interval, before)
-        : stockBars(symbol, interval, getCredentials(), before);
+        : stockBars(symbol, interval, await getCredentials(), before);
     });
     return { ok: true, data };
   } catch (error) {

@@ -88,7 +88,7 @@ export function registerIpc(): void {
       }
       return getMarketCredentialsStatus();
     });
-    ipcMain.handle('market:saveCredentials', (event, request: AlpacaCredentialsRequest) => {
+    ipcMain.handle('market:saveCredentials', async (event, request: AlpacaCredentialsRequest) => {
       if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame) {
         return err("Market credentials are available from the chart window.");
       }
@@ -98,19 +98,19 @@ export function registerIpc(): void {
         return err("Enter a valid Alpaca Key ID and Secret Key.");
       }
       try {
-        const status = saveAlpacaCredentials(keyId, secretKey);
+        const status = await saveAlpacaCredentials(keyId, secretKey);
         clearMarketCache();
         return ok(status, "Alpaca API keys saved securely.");
       } catch (error) {
         return err(error instanceof Error ? error.message : "Could not save Alpaca API keys.");
       }
     });
-    ipcMain.handle('market:clearCredentials', (event) => {
+    ipcMain.handle('market:clearCredentials', async (event) => {
       if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame) {
         return err("Market credentials are available from the chart window.");
       }
       try {
-        const status = clearAlpacaCredentials();
+        const status = await clearAlpacaCredentials();
         clearMarketCache();
         return ok(status, "Saved Alpaca API keys removed.");
       } catch (error) {

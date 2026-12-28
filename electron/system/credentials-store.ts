@@ -19,10 +19,19 @@ const credentialsFile = (): string => join(userDataDir(), 'credentials.bin');
 
 let loaded = false;
 let stored: StoredPayload | null = null;
+let pendingLoad: Promise<StoredPayload | null> | null = null;
 
 function ensureDir(): void {
   const dir = userDataDir();
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+}
+
+function writeEncryptedFile(encrypted: Buffer): void {
+  ensureDir();
+  const file = credentialsFile();
+  const tmp = `${file}.tmp`;
+  writeFileSync(tmp, encrypted);
+  renameSync(tmp, file);
 }
 
 function maskKey(key: string | undefined): string | null {
@@ -33,37 +42,51 @@ function maskKey(key: string | undefined): string | null {
   return `••••${trimmed.slice(-4)}`;
 }
 
-function loadStored(): StoredPayload | null {
+async function loadStored(): Promise<StoredPayload | null> {
   if (loaded) return stored;
-  loaded = true;
-  const file = credentialsFile();
-  if (!existsSync(file) || !safeStorage.isEncryptionAvailable()) {
-    stored = null;
-    return null;
-  }
-  try {
-    const encrypted = readFileSync(file);
-    const decrypted = safeStorage.decryptString(encrypted);
-    const parsed = JSON.parse(decrypted) as Partial<StoredPayload>;
-    if (
-      typeof parsed?.keyId === 'string' &&
-      parsed.keyId.trim() &&
-      typeof parsed?.secretKey === 'string' &&
-      parsed.secretKey.trim()
-    ) {
-      stored = { keyId: parsed.keyId.trim(), secretKey: parsed.secretKey.trim() };
-    } else {
+  if (pendingLoad) return pendingLoad;
+
+  pendingLoad = (async () => {
+    const file = credentialsFile();
+    if (!existsSync(file) || !(await safeStorage.isAsyncEncryptionAvailable())) {
+      loaded = true;
       stored = null;
+      return null;
     }
-  } catch (error) {
-    console.error('Failed to read encrypted credentials:', error);
-    stored = null;
-  }
-  return stored;
+    try {
+      const encrypted = readFileSync(file);
+      const { result: decrypted, shouldReEncrypt } = await safeStorage.decryptStringAsync(encrypted);
+      const parsed = JSON.parse(decrypted) as Partial<StoredPayload>;
+      if (
+        typeof parsed?.keyId === 'string' &&
+        parsed.keyId.trim() &&
+        typeof parsed?.secretKey === 'string' &&
+        parsed.secretKey.trim()
+      ) {
+        const clean = { keyId: parsed.keyId.trim(), secretKey: parsed.secretKey.trim() };
+        stored = clean;
+        if (shouldReEncrypt) {
+          const refreshed = await safeStorage.encryptStringAsync(JSON.stringify(clean));
+          writeEncryptedFile(refreshed);
+        }
+      } else {
+        stored = null;
+      }
+    } catch (error) {
+      console.error('Failed to read encrypted credentials:', error);
+      stored = null;
+    } finally {
+      loaded = true;
+      pendingLoad = null;
+    }
+    return stored;
+  })();
+
+  return pendingLoad;
 }
 
-export function getAlpacaCredentials(): AlpacaCredentials {
-  const saved = loadStored();
+export async function getAlpacaCredentials(): Promise<AlpacaCredentials> {
+  const saved = await loadStored();
   if (saved) {
     return { key: saved.keyId, secret: saved.secretKey, source: 'settings' };
   }
@@ -75,18 +98,24 @@ export function getAlpacaCredentials(): AlpacaCredentials {
   return { source: 'none' };
 }
 
-export function getCredentialsStatus(): MarketCredentialsStatus {
-  const creds = getAlpacaCredentials();
+export async function getCredentialsStatus(): Promise<MarketCredentialsStatus> {
+  const [creds, encryptionAvailable] = await Promise.all([
+    getAlpacaCredentials(),
+    safeStorage.isAsyncEncryptionAvailable(),
+  ]);
   return {
     stockConfigured: Boolean(creds.key && creds.secret),
     stockSource: creds.source,
     keyHint: maskKey(creds.key),
-    encryptionAvailable: safeStorage.isEncryptionAvailable(),
+    encryptionAvailable,
   };
 }
 
-export function saveAlpacaCredentials(keyId: string, secretKey: string): MarketCredentialsStatus {
-  if (!safeStorage.isEncryptionAvailable()) {
+export async function saveAlpacaCredentials(
+  keyId: string,
+  secretKey: string
+): Promise<MarketCredentialsStatus> {
+  if (!(await safeStorage.isAsyncEncryptionAvailable())) {
     throw new Error(
       'Secure OS storage is unavailable on this system. Set APCA_API_KEY_ID and APCA_API_SECRET_KEY in your environment instead.'
     );
@@ -96,19 +125,15 @@ export function saveAlpacaCredentials(keyId: string, secretKey: string): MarketC
   if (!cleanKey || !cleanSecret) {
     throw new Error('Enter both an Alpaca Key ID and Secret Key.');
   }
-  ensureDir();
   const payload = JSON.stringify({ keyId: cleanKey, secretKey: cleanSecret });
-  const encrypted = safeStorage.encryptString(payload);
-  const file = credentialsFile();
-  const tmp = `${file}.tmp`;
-  writeFileSync(tmp, encrypted);
-  renameSync(tmp, file);
+  const encrypted = await safeStorage.encryptStringAsync(payload);
+  writeEncryptedFile(encrypted);
   loaded = true;
   stored = { keyId: cleanKey, secretKey: cleanSecret };
   return getCredentialsStatus();
 }
 
-export function clearAlpacaCredentials(): MarketCredentialsStatus {
+export async function clearAlpacaCredentials(): Promise<MarketCredentialsStatus> {
   const file = credentialsFile();
   if (existsSync(file)) {
     try {
