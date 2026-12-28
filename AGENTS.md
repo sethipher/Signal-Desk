@@ -2,23 +2,23 @@
 
 ## Project Structure & Module Organization
 
-- `src/main.tsx` assembles the React chart workspace. `src/PriceChart.tsx` handles Lightweight Charts rendering and drawing interactions, `src/Studies.tsx` handles study controls, and `src/components/` holds the top bar and drawing toolbar.
+- `src/main.tsx` mounts the React app (`src/App.tsx`). `src/components/chart/Chart.tsx` handles Lightweight Charts rendering and drawing interactions, `src/Studies.tsx` handles study controls, and `src/components/` holds the top bar, sidebars, settings modal, and overlays.
 - `src/model.ts` defines workspace state and persistence. `src/useMarket.ts` manages chart data and live updates. `src/lib/engine.js` implements indicators and backtests, with types in `src/lib/engine.d.ts`. `electron/system/market-api.ts` serves market data via Electron IPC.
-- `electron/main.ts` is the desktop entry point. Shared styles live in `desk.css` and `tokens.css`. The `inspo/` directory holds design reference images. Build output lands in `dist/` and `electron/dist/`.
+- `electron/main.ts` is the desktop entry point. Shared styles live in `src/styles/desk.css` and `src/styles/index.css`. Build output lands in `dist/` and `electron/dist/`.
 
 ## Build, Test, and Development Commands
 
 Use Node.js 22.12 or newer.
 
 - `npm ci` installs dependencies from the lockfile.
-- `npm run dev` starts Vite on `127.0.0.1:8765` by default and launches Electron. `npm start` runs the same workflow.
+- `npm run dev` starts Vite on `localhost:3000` and launches Electron. `npm start` runs the same workflow.
 - `npm run typecheck` checks TypeScript without emitting files.
 - `npm run build` runs the type checker and builds the renderer and Electron entry.
 - `npm run preview` serves the built renderer with market-data routes. Stop the dev server first when both use the same port.
 
 ## Coding Style & Naming Conventions
 
-Match the file's indentation. For example, `src/main.tsx` uses tabs and `src/PriceChart.tsx` uses two spaces. Use PascalCase for React components and types, camelCase for functions and variables, and `use` prefixes for hooks. Preserve strict TypeScript and update `src/lib/engine.d.ts` when changing the engine's public API. The project has no configured formatter or linter.
+Match the file's indentation. For example, `src/main.tsx` uses tabs and `src/components/chart/Chart.tsx` uses two spaces. Use PascalCase for React components and types, camelCase for functions and variables, and `use` prefixes for hooks. Preserve strict TypeScript and update `src/lib/engine.d.ts` when changing the engine's public API. The project has no configured formatter or linter.
 
 ## Testing Guidelines
 
