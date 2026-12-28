@@ -55,12 +55,6 @@ class _StdoutHandler(logging.Handler):
         except Exception:
             msg = record.getMessage()
         source = "backend"
-        # if record.name.startswith("trader"):
-        #     source = "trader"
-        # elif record.name.startswith("scanner"):
-        #     source = "whale" if "whale" in msg.lower()[:20] else "momentum"
-        # elif record.name.startswith("discord"):
-        #     source = "discord"
         try:
             evt = {
                 "type": "log",

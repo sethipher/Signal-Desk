@@ -1,6 +1,4 @@
-// System tray: lets the app keep running (watcher + trading) with no window,
-// and toggles auto-copy. Menu is rebuilt when auto-copy changes so the
-// Pause/Resume label stays correct.
+// System tray: keeps Signal Desk accessible when the main window is hidden.
 import { app, Menu, Tray, nativeImage } from 'electron';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -17,7 +15,7 @@ function iconPath(): string | null {
     app.isPackaged
       ? join(process.resourcesPath, 'resources', file)
       : join(app.getAppPath(), 'resources', file),
-    join(__dirname, '..', 'resources', file), // bundled to dist-electron -> repo root
+    join(__dirname, '..', 'resources', file), // bundled to electron/dist -> repo root
     ...(file !== 'tray.png'
       ? [
           app.isPackaged
