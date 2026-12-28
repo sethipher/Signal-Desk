@@ -1,7 +1,33 @@
 {
   "name": "signal-desk",
   "version": "1.0.0",
-  "description": "Local chart workspace for U.S. stocks and crypto.",
+  "description": "Open-source TradingView alternative desktop charting app for U.S. stocks and crypto with local Kronos AI forecasting.",
+  "author": "sethipher",
+  "homepage": "https://github.com/sethipher/Signal-Desk#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sethipher/Signal-Desk.git"
+  },
+  "bugs": {
+    "url": "https://github.com/sethipher/Signal-Desk/issues"
+  },
+  "keywords": [
+    "tradingview-alternative",
+    "tradingview-clone",
+    "lightweight-charts",
+    "candlestick-chart",
+    "charting",
+    "technical-analysis",
+    "backtesting",
+    "stocks",
+    "crypto",
+    "electron",
+    "react",
+    "typescript",
+    "pytorch",
+    "kronos",
+    "ai-forecasting"
+  ],
   "private": true,
   "license": "MIT",
   "main": "electron/dist/main.js",
