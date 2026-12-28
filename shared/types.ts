@@ -79,6 +79,18 @@ export interface MarketStatus {
   stockConfigured: boolean;
 }
 
+export interface AlpacaCredentialsRequest {
+  keyId: string;
+  secretKey: string;
+}
+
+export interface MarketCredentialsStatus {
+  stockConfigured: boolean;
+  stockSource: "settings" | "env" | "none";
+  keyHint: string | null;
+  encryptionAvailable: boolean;
+}
+
 export interface MarketBarsRequest {
   symbol: string;
   interval: string;
@@ -114,6 +126,10 @@ export interface SignalDeskApi {
     status: () => Promise<ActionResult<MarketStatus>>;
     bars: (request: MarketBarsRequest) => Promise<ActionResult<MarketBarsResponse>>;
     trades: (symbol: string) => Promise<ActionResult<MarketTradesResponse>>;
+    credentials: () => Promise<ActionResult<MarketCredentialsStatus>>;
+    saveCredentials: (request: AlpacaCredentialsRequest) => Promise<ActionResult<MarketCredentialsStatus>>;
+    clearCredentials: () => Promise<ActionResult<MarketCredentialsStatus>>;
+    testCredentials: (request?: AlpacaCredentialsRequest) => Promise<ActionResult>;
   };
   app: {
     version: () => Promise<string>;

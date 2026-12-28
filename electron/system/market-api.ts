@@ -1,12 +1,15 @@
 import type {
   ActionResult,
+  AlpacaCredentialsRequest,
   Bar,
   MarketBarsRequest,
   MarketBarsResponse,
+  MarketCredentialsStatus,
   MarketStatus,
   MarketTrade,
   MarketTradesResponse,
 } from "../../shared/types";
+import { getAlpacaCredentials, getCredentialsStatus } from "./credentials-store";
 
 interface MarketCredentials {
   key?: string;
@@ -44,10 +47,49 @@ const pending = new Map<string, Promise<any>>();
 class DataError extends Error {}
 
 function getCredentials(): MarketCredentials {
-  return {
-    key: process.env.APCA_API_KEY_ID,
-    secret: process.env.APCA_API_SECRET_KEY,
-  };
+  const { key, secret } = getAlpacaCredentials();
+  return { key, secret };
+}
+
+export function clearMarketCache(): void {
+  for (const key of cache.keys()) {
+    if (!key.includes("-")) cache.delete(key);
+  }
+}
+
+export function getMarketCredentialsStatus(): ActionResult<MarketCredentialsStatus> {
+  return { ok: true, data: getCredentialsStatus() };
+}
+
+export async function testAlpacaCredentials(override?: AlpacaCredentialsRequest): Promise<ActionResult> {
+  const creds = override
+    ? { key: override.keyId.trim(), secret: override.secretKey.trim() }
+    : getCredentials();
+  if (!creds.key || !creds.secret) {
+    return { ok: false, message: "Enter both an Alpaca Key ID and Secret Key." };
+  }
+  const end = Date.now() - 16 * 60000;
+  const start = end - 14 * day;
+  const params = new URLSearchParams({
+    symbols: "AAPL",
+    timeframe: "1Day",
+    feed: "sip",
+    adjustment: "split",
+    sort: "desc",
+    limit: "1",
+    end: new Date(end).toISOString(),
+    start: new Date(start).toISOString(),
+  });
+  try {
+    await request("https://data.alpaca.markets/v2/stocks/bars?" + params, "Alpaca", {
+      "APCA-API-KEY-ID": creds.key,
+      "APCA-API-SECRET-KEY": creds.secret,
+    });
+    return { ok: true, message: "Connected to Alpaca Markets." };
+  } catch (error) {
+    const message = error instanceof DataError ? error.message : "Could not verify Alpaca API keys.";
+    return { ok: false, message };
+  }
 }
 
 async function request(url: string, provider: string, headers: Record<string, string> = {}): Promise<any> {
@@ -71,7 +113,7 @@ async function stockBars(
   { key, secret }: MarketCredentials,
   before?: number
 ): Promise<MarketBarsResponse> {
-  if (!key || !secret) throw new DataError("Add Alpaca API keys for U.S. stock history, or import CSV.");
+  if (!key || !secret) throw new DataError("Add Alpaca API keys in Settings for U.S. stock history, or import CSV.");
   const end = before === undefined ? Date.now() - 16 * 60000 : before - 1;
   if (end < stockStart) return { bars: [], before: null };
   const start = before === undefined ? Math.max(stockStart, end - interval.days * day) : stockStart;

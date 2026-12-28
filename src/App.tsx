@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import engine from "@/lib/engine.js";
 import { Chart } from "./components/chart/Chart";
 import { Studies } from "./Studies";
+import { AppSettingsModal } from "./components/AppSettingsModal";
 import { SettingsModal, buildForecastSettings, buildIndicatorSettings, buildLevelSettings } from "./components/SettingsModal";
 import type { SettingsSchema } from "./components/SettingsModal";
 import { RightSidebar } from "./components/RightSidebar";
@@ -138,6 +139,7 @@ type SettingsTarget =
 function Shell() {
 	const [state, setState] = useState(loadWorkspace);
 	const [panel, setPanel] = useState(false);
+	const [appSettingsOpen, setAppSettingsOpen] = useState(false);
 	const [settingsTarget, setSettingsTarget] = useState<SettingsTarget | null>(null);
 	const [tool, setTool] = useState<Tool>("pan");
 	const [draft, setDraft] = useState<{ index: number; start: Anchor }>();
@@ -161,7 +163,7 @@ function Shell() {
 	}, [state]);
 	useEffect(() => {
 		const key = (event: KeyboardEvent) => {
-			if (dialog.current?.open || settingsTarget || panel) return;
+			if (dialog.current?.open || appSettingsOpen || settingsTarget || panel) return;
 			if (!event.ctrlKey && !event.metaKey && event.altKey && !event.shiftKey && event.key.toLowerCase() === "j") {
 				event.preventDefault();
 				if (event.repeat) return;
@@ -194,7 +196,7 @@ function Shell() {
 		return () => {
 			document.removeEventListener("keydown", key, true);
 		};
-	}, [settingsTarget, panel]);
+	}, [appSettingsOpen, settingsTarget, panel]);
 
 	function updatePane(index: number, patch: Partial<Pane>) {
 		setState(previous => ({
@@ -307,7 +309,7 @@ function Shell() {
 		try {
 			const response = await window.signal.market.status();
 			if (!response.ok || !response.data) throw Error(response.message ?? "Market data unavailable");
-			setConnection(response.data.stockConfigured ? "Alpaca keys configured." : "Coinbase needs no keys. For stocks, configure Alpaca keys or import a CSV.");
+			setConnection(response.data.stockConfigured ? "Alpaca keys configured." : "Coinbase needs no keys. For stocks, add Alpaca keys in Settings or import a CSV.");
 		} catch { setConnection("Market data unavailable. CSV import and demo charts are available."); }
 	}
 	async function importCsv(file?: File) {
@@ -407,7 +409,7 @@ function Shell() {
 						</div>
 					</section>
 				</main>
-				<RightSidebar onOpenSettings={() => setSettingsTarget({ kind: "forecast" })} />
+				<RightSidebar onOpenSettings={() => setAppSettingsOpen(true)} />
 				{(symbolError || notice) && <p className="workspace-notice" role="status">{symbolError || notice}</p>}
 				<Studies
 					open={panel}
@@ -416,6 +418,21 @@ function Shell() {
 					tests={tests[state.active] ?? []}
 					close={() => setPanel(false)}
 					change={studies => updatePane(state.active, { [state.tab]: studies })}
+				/>
+				<AppSettingsModal
+					open={appSettingsOpen}
+					onClose={() => setAppSettingsOpen(false)}
+					onCredentialsChange={() =>
+						setRefreshes(values =>
+							values.map((value, i) => {
+								const target = state.panes[i];
+								return target && target.source === "market" && !target.symbol.includes("-")
+									? value + 1
+									: value;
+							})
+						)
+					}
+					onOpenForecastSettings={() => setSettingsTarget({ kind: "forecast" })}
 				/>
 				<SettingsModal
 					settings={activeSettings}

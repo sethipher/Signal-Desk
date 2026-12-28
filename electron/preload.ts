@@ -20,6 +20,10 @@ const api: SignalDeskApi = {
         status: () => ipcRenderer.invoke("market:status"),
         bars: (request) => ipcRenderer.invoke("market:bars", request),
         trades: (symbol) => ipcRenderer.invoke("market:trades", symbol),
+        credentials: () => ipcRenderer.invoke("market:credentials"),
+        saveCredentials: (request) => ipcRenderer.invoke("market:saveCredentials", request),
+        clearCredentials: () => ipcRenderer.invoke("market:clearCredentials"),
+        testCredentials: (request) => ipcRenderer.invoke("market:testCredentials", request),
     },
     app: {
         version: () => ipcRenderer.invoke("app:version"),

@@ -131,14 +131,14 @@ export function RightSidebar({
             <button
               type="button"
               className="grid size-8 place-items-center p-0"
-              aria-label="Forecast settings"
+              aria-label="Settings"
               onClick={onOpenSettings}
             >
               <Settings size={16} strokeWidth={1.5} aria-hidden="true" />
             </button>
           }
         />
-        <TooltipContent side="left">Forecast settings</TooltipContent>
+        <TooltipContent side="left">Settings</TooltipContent>
       </Tooltip>
     </aside>
   );

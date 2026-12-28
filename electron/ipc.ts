@@ -1,6 +1,7 @@
 import { app, BrowserWindow, ipcMain, shell } from "electron";
-import type { ActionResult, AppState, ForecastRequest, ForecastResult, MarketBarsRequest } from "../shared/types";
-import { getMarketBars, getMarketStatus, getMarketTrades } from "./system/market-api";
+import type { ActionResult, AlpacaCredentialsRequest, AppState, ForecastRequest, ForecastResult, MarketBarsRequest } from "../shared/types";
+import { clearAlpacaCredentials, saveAlpacaCredentials } from "./system/credentials-store";
+import { clearMarketCache, getMarketBars, getMarketCredentialsStatus, getMarketStatus, getMarketTrades, testAlpacaCredentials } from "./system/market-api";
 import { pythonBackend } from "./system/python-backend";
 import * as store from './system/settings-store';
 import { setStartWithWindows } from "./system/autostart";
@@ -80,6 +81,55 @@ export function registerIpc(): void {
         return err("Market data is available from the chart window.");
       }
       return getMarketTrades(symbol);
+    });
+    ipcMain.handle('market:credentials', (event) => {
+      if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame) {
+        return err("Market credentials are available from the chart window.");
+      }
+      return getMarketCredentialsStatus();
+    });
+    ipcMain.handle('market:saveCredentials', (event, request: AlpacaCredentialsRequest) => {
+      if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame) {
+        return err("Market credentials are available from the chart window.");
+      }
+      const keyId = typeof request?.keyId === "string" ? request.keyId.trim() : "";
+      const secretKey = typeof request?.secretKey === "string" ? request.secretKey.trim() : "";
+      if (!keyId || !secretKey || keyId.length > 256 || secretKey.length > 256) {
+        return err("Enter a valid Alpaca Key ID and Secret Key.");
+      }
+      try {
+        const status = saveAlpacaCredentials(keyId, secretKey);
+        clearMarketCache();
+        return ok(status, "Alpaca API keys saved securely.");
+      } catch (error) {
+        return err(error instanceof Error ? error.message : "Could not save Alpaca API keys.");
+      }
+    });
+    ipcMain.handle('market:clearCredentials', (event) => {
+      if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame) {
+        return err("Market credentials are available from the chart window.");
+      }
+      try {
+        const status = clearAlpacaCredentials();
+        clearMarketCache();
+        return ok(status, "Saved Alpaca API keys removed.");
+      } catch (error) {
+        return err(error instanceof Error ? error.message : "Could not remove saved API keys.");
+      }
+    });
+    ipcMain.handle('market:testCredentials', async (event, request?: AlpacaCredentialsRequest) => {
+      if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame) {
+        return err("Market credentials are available from the chart window.");
+      }
+      if (request !== undefined) {
+        const keyId = typeof request?.keyId === "string" ? request.keyId.trim() : "";
+        const secretKey = typeof request?.secretKey === "string" ? request.secretKey.trim() : "";
+        if (!keyId || !secretKey || keyId.length > 256 || secretKey.length > 256) {
+          return err("Enter a valid Alpaca Key ID and Secret Key.");
+        }
+        return testAlpacaCredentials({ keyId, secretKey });
+      }
+      return testAlpacaCredentials();
     });
 
     ipcMain.handle("forecast:run", async (event, request: ForecastRequest): Promise<ActionResult<ForecastResult>> => {
