@@ -9,6 +9,7 @@
 A TradingView-style candlestick charting workspace built with Electron, React, TypeScript, [TradingView Lightweight Charts™](https://www.tradingview.com/), and a local PyTorch backend running Kronos.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-6366F1)](LICENSE)
+&nbsp;[![CI](https://github.com/sethipher/Signal-Desk/actions/workflows/ci.yml/badge.svg)](https://github.com/sethipher/Signal-Desk/actions/workflows/ci.yml)
 &nbsp;[![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows&logoColor=white)](#getting-started)
 &nbsp;[![Status: beta](https://img.shields.io/badge/status-beta-F59E0B)](DISCLAIMER.md)
 &nbsp;[![Price: free](https://img.shields.io/badge/Price-free-EC4899)](#license)
