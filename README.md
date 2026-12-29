@@ -54,7 +54,7 @@ npm run preview  # serve built renderer (stop dev server first if sharing port)
 
 - **Demo:** Simulated candles for offline testing of markets, indicators, backtests, and forecasts.
 - **Market (Crypto):** Live trades via the public [Coinbase Exchange WebSocket](https://docs.cdp.coinbase.com/exchange/websocket-feed/channels) reconciled with [Coinbase Exchange REST candles](https://docs.cdp.coinbase.com/api-reference/exchange-api/rest-api/products/get-product-candles). No API keys required.
-- **Market (U.S. Stocks):** Historical bars via [Alpaca Markets](https://docs.alpaca.markets/us/reference/stockbars) (SIP feed delayed ~16 minutes). Open **Settings → Market Data** (gear icon in the right sidebar) to enter your own Alpaca API keys—they are encrypted locally using your OS keyring. *(Developers can alternatively set `APCA_API_KEY_ID` and `APCA_API_SECRET_KEY` as environment variables; see [.env.example](.env.example).)*
+- **Market (U.S. Stocks):** Historical bars via [Alpaca Markets](https://docs.alpaca.markets/us/reference/stockbars) (SIP feed delayed ~16 minutes). Open **Settings → Market Data** (gear icon in the right sidebar) to enter your own Alpaca API keys—they are encrypted locally using your OS keyring. *(Developers can alternatively set `APCA_API_KEY_ID` and `APCA_API_SECRET_KEY` as environment variables.)*
 
 - **CSV:** Works offline with columns `time,open,high,low,close,volume` (`YYYY-MM-DD` or ISO timestamps).
 
