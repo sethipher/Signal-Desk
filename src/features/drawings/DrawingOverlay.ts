@@ -1,12 +1,10 @@
-import { Study, Anchor, Drawing } from "@/model";
+import type { Anchor, Drawing, Tool } from "@/model";
+import { drawingTool, drawingTools } from "./registry";
+import type { Draft, DrawingPart, Pixel } from "./types";
+import type { CandleSeries } from "@/components/chart/chartTypes";
 import { Bar } from "@shared/types";
-import { IChartApi, IPrimitivePaneRenderer, ISeriesApi, ISeriesPrimitive, Logical, Time } from "lightweight-charts";
+import { IChartApi, IPrimitivePaneRenderer, ISeriesPrimitive, Logical, Time } from "lightweight-charts";
 
-export type CandleSeries = ISeriesApi<"Candlestick">;
-export type Subplot = { series: ISeriesApi<"Line"> | ISeriesApi<"Histogram">; study: Study; line: number };
-export type Draft = { start: Anchor; end?: Anchor };
-export type Pixel = { x: number; y: number };
-export type DrawingPart = "body" | "start" | "end";
 export type DrawingHit = { drawing: Drawing; part: DrawingPart };
 
 export function timeAt(bars: Bar[], logical: number, step: number) {
@@ -39,19 +37,20 @@ function projectIndex(chart: IChartApi, index: number) {
 }
 
 
-export class TrendOverlay implements ISeriesPrimitive<Time> {
+export class DrawingOverlay implements ISeriesPrimitive<Time> {
   bars: Bar[] = [];
   drawings: Drawing[] = [];
   selected?: Drawing;
   preview?: Drawing;
   draft?: Draft;
+  tool: Tool = "pan";
   step = 60000;
   requestUpdate?: () => void;
   onDraw?: () => void;
   private readonly renderer: IPrimitivePaneRenderer;
   private readonly views;
 
-  constructor(private chart: IChartApi, private series: CandleSeries, color: string) {
+  constructor(private chart: IChartApi, readonly series: CandleSeries, color: string) {
     this.renderer = {
       draw: target => target.useMediaCoordinateSpace(({ context, mediaSize }) => {
         if (!this.bars.length) return;
@@ -70,39 +69,13 @@ export class TrendOverlay implements ISeriesPrimitive<Time> {
           context.arc(x, y, radius, 0, Math.PI * 2);
           context.fill();
         };
+        const canvas = { context, width: mediaSize.width, color, line, dot, series: this.series, coordinates: (anchor: Anchor) => this.coordinates(anchor) };
         for (const saved of this.drawings) {
           const selected = saved === this.selected;
           const drawing = selected && this.preview ? this.preview : saved;
-          if (drawing.kind === "trend") {
-            const a = this.coordinates(drawing.start), b = this.coordinates(drawing.end);
-            if (!a || !b) continue;
-            context.strokeStyle = color;
-            context.fillStyle = color;
-            context.lineWidth = selected ? 2 : 1;
-            line(a, b);
-            if (selected) { dot(a, 4); dot(b, 4); }
-          } else if (selected) {
-            const y = this.series.priceToCoordinate(drawing.price);
-            if (y === null) continue;
-            const lineColor = drawing.color || color;
-            context.strokeStyle = lineColor;
-            context.fillStyle = lineColor;
-            context.lineWidth = Math.max(drawing.width ?? 1, 2);
-            line({ x: 0, y }, { x: mediaSize.width, y });
-            dot({ x: mediaSize.width / 2, y }, 4);
-          }
+          drawingTool(drawing.kind)?.render(drawing, canvas, selected);
         }
-        if (this.draft) {
-          const start = this.coordinates(this.draft.start);
-          const end = this.draft.end && this.coordinates(this.draft.end);
-          context.lineWidth = 1;
-          if (start && end) {
-            context.setLineDash([4, 3]);
-            line(start, end);
-            context.setLineDash([]);
-          }
-          if (start) dot(start, 3);
-        }
+        if (this.draft) drawingTools[this.tool]?.renderDraft?.(canvas, this.draft);
         context.restore();
         this.onDraw?.();
       })
@@ -123,27 +96,13 @@ export class TrendOverlay implements ISeriesPrimitive<Time> {
 
   hit(x: number, y: number): DrawingHit | undefined {
     const selected = this.selected;
-    if (selected?.kind === "trend") {
-      for (const part of ["start", "end"] as const) {
-        const endpoint = this.coordinates(selected[part]);
-        if (endpoint && Math.hypot(x - endpoint.x, y - endpoint.y) <= 8) return { drawing: selected, part };
-      }
-    }
+    const point = { x, y };
+    const part = selected && drawingTool(selected.kind)?.handle?.(selected, this, point);
+    if (selected && part) return { drawing: selected, part };
     let best: Drawing | undefined;
     let distance = 7;
     for (const drawing of this.drawings) {
-      let gap: number;
-      if (drawing.kind === "level") {
-        const level = this.series.priceToCoordinate(drawing.price);
-        if (level === null) continue;
-        gap = Math.abs(y - level);
-      } else {
-        const a = this.coordinates(drawing.start), b = this.coordinates(drawing.end);
-        if (!a || !b) continue;
-        const dx = b.x - a.x, dy = b.y - a.y;
-        const fraction = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1)));
-        gap = Math.hypot(x - a.x - fraction * dx, y - a.y - fraction * dy);
-      }
+      const gap = drawingTool(drawing.kind)?.distance(drawing, this, point) ?? Infinity;
       if (gap <= distance) { best = drawing; distance = gap; }
     }
     if (best) return { drawing: best, part: "body" };

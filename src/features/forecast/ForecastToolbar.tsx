@@ -1,14 +1,7 @@
 import { Eye, EyeOff, Settings } from "lucide-react";
-import type { ForecastResult } from "@shared/types";
-import { ChartLegendAction, ChartLegendRow } from "./ChartLegendRow";
+import type { ForecastState } from "./config";
+import { ChartLegendAction, ChartLegendRow } from "@/components/ChartLegendRow";
 
-export type ForecastState =
-  | { status: "running" }
-  | { status: "error"; message: string }
-  | { status: "ready"; result: ForecastResult };
-
-
-// THE KRONOS FORCAST "INDICATOR"
 export function ForecastToolbar({
   forecast,
   barsSince = 0,

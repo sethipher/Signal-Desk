@@ -1,17 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import engine from "@/lib/engine.js";
+import { drawingTool, drawingToolEntries, drawingTools } from "@/features/drawings/registry";
+import { parseCsv } from "@/features/market/bars";
+import { runBacktests } from "@/features/backtesting/simulation";
+import type { StrategyResult } from "@/features/backtesting/simulation";
 import { Chart } from "./components/chart/Chart";
 import { Studies } from "./Studies";
 import { AppSettingsModal } from "./components/AppSettingsModal";
-import { SettingsModal, buildForecastSettings, buildIndicatorSettings, buildLevelSettings } from "./components/SettingsModal";
+import { SettingsModal } from "./components/SettingsModal";
 import type { SettingsSchema } from "./components/SettingsModal";
 import { RightSidebar } from "./components/RightSidebar";
 import { Sidebar } from "./components/SideBar";
 import { TopBar } from "./components/TopBar";
-import { useMarket } from "./useMarket";
-import { useForecast } from "./useForecast";
+import { useMarket } from "@/features/market/useMarket";
+import { buildIndicatorSettings } from "@/features/indicators/settings";
+import { useForecast } from "@/features/forecast/useForecast";
+import { buildForecastSettings } from "@/features/forecast/settings";
+import type { ForecastSettings } from "@/features/forecast/config";
 import { drawingKey, emptyDrawings, loadWorkspace, storageKey, supportsSecondInterval } from "./model";
-import type { Anchor, Drawing, ForecastSettings, Interval, Layout, Pane, Source, StrategyResult, Study, StudyTab, Tool } from "./model";
+import type { Anchor, Drawing, Interval, Layout, Pane, Source, Study, StudyTab, Tool } from "./model";
 import { TitleBar } from "./components/TitleBar.js";
 import { ToastProvider } from "./state/ToastProvider.js";
 import { AppStateProvider } from "./state/AppStateProvider.js";
@@ -22,12 +28,13 @@ function ChartPane(
 		pane,
 		index,
 		active,
+		layout,
 		activate,
-		onPoint,
+		onPlaceDrawing,
+		onDrawingHint,
 		onCursorAnchor,
 		onDrawingChange,
 		onOpenDrawingSettings,
-		start,
 		drawings,
 		tool,
 		reset,
@@ -42,10 +49,11 @@ function ChartPane(
 		pane: Pane;
 		index: number;
 		active: boolean;
+		layout: Layout;
 		activate(): void;
-		onPoint(anchor: Anchor): void;
+		onPlaceDrawing(drawing: Drawing): void;
+		onDrawingHint(hint?: string): void;
 		onCursorAnchor(anchor: Anchor | null): void;
-		start?: Anchor;
 		onDrawingChange(drawing: Drawing, replacement?: Drawing): void;
 		onOpenDrawingSettings(drawing: Drawing): void;
 		drawings: Drawing[];
@@ -59,14 +67,9 @@ function ChartPane(
 		onRemoveIndicator(indicatorIndex: number): void;
 		onOpenIndicatorSettings(indicatorIndex: number): void;
 	}) {
-	const data = useMarket(pane, refresh);
-	const [forecastVisible, setForecastVisible] = useState(true);
-	const dataset = `${pane.symbol}:${pane.interval}:${pane.source}:${refresh}`;
-	const { current: forecast, barsSince: forecastBarsSince, disabledReason, run, clear } = useForecast(pane, dataset, data.bars, data.forming, forecastSettings);
-	useEffect(() => {
-		if (!forecast) setForecastVisible(true);
-	}, [forecast]);
-	const tests = useMemo(() => data.bars.length ? pane.strategies.map(study => engine.backtest(data.bars, study)) : [], [data.bars, pane.strategies]);
+	const { session, data } = useMarket(pane, refresh);
+	const { current: forecast, barsSince: forecastBarsSince, disabledReason, visible: forecastVisible, run, clear, toggleVisible } = useForecast(pane, session, data.bars, forecastSettings);
+	const tests = useMemo(() => runBacktests(data.bars, pane.strategies), [data.bars, pane.strategies]);
 	useEffect(() => onTests(index, tests), [onTests, index, tests]);
 	return (
 		<article 
@@ -77,18 +80,18 @@ function ChartPane(
 			<Chart
 				symbol={pane.symbol}
 				interval={pane.interval}
-				dataset={dataset}
 				bars={data.bars}
-				forming={data.forming}
+				market={session}
 				historyReady={data.historyReady}
 				active={active}
+				layout={layout}
 				indicators={pane.indicators}
 				tests={tests}
 				reset={reset}
 				tool={tool}
-				start={start}
 				drawings={drawings}
-				onPoint={onPoint}
+				onPlaceDrawing={onPlaceDrawing}
+				onDrawingHint={onDrawingHint}
 				onCursorAnchor={onCursorAnchor}
 				onDrawingChange={onDrawingChange}
 				onOpenDrawingSettings={onOpenDrawingSettings}
@@ -107,9 +110,9 @@ function ChartPane(
 				forecastDisabledReason={disabledReason}
 				showForecastOverlay={forecastSettings.showOverlay}
 				showForecastIndicators={forecastSettings.showIndicators}
-				onRunForecast={() => { setForecastVisible(true); void run(); }}
-				onClearForecast={() => { clear(); setForecastVisible(true); }}
-				onToggleForecastVisible={() => setForecastVisible(current => !current)}
+				onRunForecast={run}
+				onClearForecast={clear}
+				onToggleForecastVisible={toggleVisible}
 				onOpenForecastSettings={onOpenForecastSettings}
 			/>
 		</article>
@@ -142,7 +145,7 @@ function Shell() {
 	const [appSettingsOpen, setAppSettingsOpen] = useState(false);
 	const [settingsTarget, setSettingsTarget] = useState<SettingsTarget | null>(null);
 	const [tool, setTool] = useState<Tool>("pan");
-	const [draft, setDraft] = useState<{ index: number; start: Anchor }>();
+	const [drawingHint, setDrawingHint] = useState<{ index: number; text: string }>();
 	const [resets, setResets] = useState([0, 0, 0, 0]);
 	const [refreshes, setRefreshes] = useState([0, 0, 0, 0]);
 	const [tests, setTests] = useState<Record<number, StrategyResult[]>>({});
@@ -164,32 +167,29 @@ function Shell() {
 	useEffect(() => {
 		const key = (event: KeyboardEvent) => {
 			if (dialog.current?.open || appSettingsOpen || settingsTarget || panel) return;
-			if (!event.ctrlKey && !event.metaKey && event.altKey && !event.shiftKey && event.key.toLowerCase() === "j") {
+			const shortcut = drawingToolEntries.find(([, definition]) => definition.shortcut?.matches(event));
+			if (!shortcut) return;
+			const [id, definition] = shortcut;
+			if (id !== "pan") {
 				event.preventDefault();
 				if (event.repeat) return;
-				setDraft(undefined);
-				const hovered = hoveredAnchor.current;
-				if (hovered) {
-					setState(previous => {
-						const targetPane = previous.panes[hovered.index];
-						if (!targetPane) return previous;
-						const key = drawingKey(targetPane);
-						return {
-							...previous,
-							active: hovered.index,
-							drawings: {
-								...previous.drawings,
-								[key]: [...(previous.drawings[key] ?? []), { kind: "level", price: hovered.anchor.price }]
-							}
-						};
-					});
-					setTool("pan");
-				} else {
-					setTool("level");
-				}
-			} else if (event.key === "Escape") {
-				setDraft(undefined);
+			}
+			const hovered = hoveredAnchor.current;
+			const drawing = hovered && definition.placeAtCursor?.(hovered.anchor);
+			if (hovered && drawing) {
+				setState(previous => {
+					const targetPane = previous.panes[hovered.index];
+					if (!targetPane) return previous;
+					const key = drawingKey(targetPane);
+					return {
+						...previous,
+						active: hovered.index,
+						drawings: { ...previous.drawings, [key]: [...(previous.drawings[key] ?? []), drawing] }
+					};
+				});
 				setTool("pan");
+			} else {
+				setTool(id);
 			}
 		};
 		document.addEventListener("keydown", key, true);
@@ -211,11 +211,9 @@ function Shell() {
 	function activate(index: number) {
 		if (index === state.active) return;
 		setSymbolError("");
-		setDraft(previous => previous?.index === index ? previous : undefined);
 		setState(previous => ({ ...previous, active: index }));
 	}
 	function chooseLayout(layout: Layout) {
-		setDraft(undefined);
 		setSymbolError("");
 		setState(previous => ({ ...previous, layout, active: Math.min(previous.active, layout - 1) }));
 	}
@@ -224,33 +222,21 @@ function Shell() {
 			setSymbolError("Use a ticker like AAPL or a crypto pair like BTC-USD.");
 			return;
 		}
-		setDraft(undefined);
 		setSymbolError("");
 		updatePane(state.active, { symbol, source: pane.source === "csv" && symbol !== pane.symbol ? "demo" : pane.source });
 	}
 	function chooseInterval(interval: Interval) {
-		setDraft(undefined);
 		updatePane(state.active, { interval });
 	}
 	function chooseSource(source: Source) {
-		setDraft(undefined);
 		updatePane(state.active, { source });
 		if (source === "csv" && !pane.csv.length) void openData();
 	}
-	function place(index: number, point: Anchor) {
-		if (tool === "pan") return;
-		let drawing: Drawing;
-		if (tool === "level") drawing = { kind: "level", price: point.price };
-		else {
-			if (!draft || draft.index !== index) { setDraft({ index, start: point }); return; }
-			if (Math.abs(draft.start.t - point.t) < 1) return;
-			drawing = { kind: "trend", start: draft.start, end: point };
-		}
+	function place(index: number, drawing: Drawing) {
 		const key = drawingKey(state.panes[index]);
 		setState(previous => ({
 			...previous, drawings: { ...previous.drawings, [key]: [...(previous.drawings[key] ?? []), drawing] }
 		}));
-		setDraft(undefined);
 		setTool("pan");
 	}
 	function undo() {
@@ -316,8 +302,7 @@ function Shell() {
 		if (!file) return;
 		const index = state.active;
 		try {
-			const bars = engine.parseCsv(await file.text());
-			setDraft(undefined);
+			const bars = parseCsv(await file.text());
 			updatePane(index, { csv: bars, source: "csv" });
 			setImportStatus(`Imported ${bars.length.toLocaleString()} candles into ${pane.symbol}.`);
 		} catch (error) { setImportStatus(error instanceof Error ? error.message : "Could not read CSV."); }
@@ -331,12 +316,12 @@ function Shell() {
 				? (() => {
 					const drawings = state.drawings[settingsTarget.key] ?? emptyDrawings;
 					const drawing = drawings.find(item => item === settingsTarget.drawing);
-					if (!drawing || drawing.kind !== "level") return null;
-					return buildLevelSettings(
+					if (!drawing) return null;
+					return drawingTool(drawing.kind)?.settings?.(
 						`drawing:${settingsTarget.key}:${drawings.indexOf(drawing)}`,
 						drawing,
 						updated => changeDrawing(settingsTarget.key, drawing, updated)
-					);
+					) ?? null;
 				})()
 				: (() => {
 					const study = state.panes[settingsTarget.paneIndex]?.indicators[settingsTarget.indicatorIndex];
@@ -371,22 +356,24 @@ function Shell() {
 					tool={tool}
 					canUndo={Boolean(state.drawings[drawingKey(pane)]?.length)}
 					onUndo={undo}
-					onTool={id => { setDraft(undefined); setTool(tool === id ? "pan" : id); }}
+					onTool={id => setTool(tool === id ? "pan" : id)}
 				/>
 				<main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
 
 					<section className="flex min-h-0 min-w-0 flex-1 overflow-hidden" aria-label="Chart workspace">
 						{tool !== "pan" &&
 							<p className="drawing-hint" role="status">
-								{tool === "level" ? "Click a price to place a horizontal level" : draft ? "Click the endpoint of the trendline" : "Click the starting point of the trendline"}
+								{drawingHint?.index === state.active ? drawingHint.text : drawingTools[tool]?.hint?.()}
 							</p>}
 						<div className="charts" id="charts" data-layout={state.layout}>
 							{state.panes.slice(0, state.layout).map((item, index) =>
 								<ChartPane
 									key={index}
+									layout={state.layout}
 									pane={item}
 									index={index}
-									active={index === state.active} activate={() => activate(index)} onPoint={anchor => place(index, anchor)}
+									active={index === state.active} activate={() => activate(index)} onPlaceDrawing={drawing => place(index, drawing)}
+									onDrawingHint={text => setDrawingHint(previous => text ? { index, text } : previous?.index === index ? undefined : previous)}
 									onCursorAnchor={anchor => {
 										if (anchor) hoveredAnchor.current = { index, anchor };
 										else if (hoveredAnchor.current?.index === index) hoveredAnchor.current = null;
@@ -396,7 +383,6 @@ function Shell() {
 										activate(index);
 										setSettingsTarget({ kind: "drawing", key: drawingKey(item), drawing });
 									}}
-									start={draft?.index === index ? draft.start : undefined}
 									drawings={state.drawings[drawingKey(item)] ?? emptyDrawings}
 									tool={tool} reset={resets[index]} refresh={refreshes[index]} onTests={recordTests}
 									forecastSettings={state.forecast}

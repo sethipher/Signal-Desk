@@ -1,7 +1,7 @@
 import { Bar } from "@shared/types";
-import { IChartApi, IPrimitivePaneRenderer, ISeriesPrimitive, Time, UTCTimestamp } from "lightweight-charts";
+import { IChartApi, IPrimitivePaneRenderer, ISeriesPrimitive, Time } from "lightweight-charts";
 
-export const utc = (milliseconds: number) => Math.floor(milliseconds / 1000) as UTCTimestamp;
+import { utc } from "@/components/chart/chartData";
 
 export class ForecastOverlay implements ISeriesPrimitive<Time> {
   bars: Bar[] = [];

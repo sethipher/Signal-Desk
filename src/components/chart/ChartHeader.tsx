@@ -2,7 +2,7 @@ import type { Bar } from "@shared/types";
 import { formatPrice } from "../../model.js";
 import type { Interval, Study } from "../../model.js";
 import { ActiveIndicators } from "../ActiveIndicators.js";
-import type { ForecastState } from "../ForecastToolbar.js";
+import type { ForecastState } from "@/features/forecast/config";
 
 const priceDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
 const secondPriceDate = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "medium", timeZone: "UTC" });

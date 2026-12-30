@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
-import { isSubPaneIndicator } from "../config/indicators.js";
+import { isSubPaneIndicator } from "@/features/indicators/registry";
 import type { Study } from "../model.js";
-import { ForecastToolbar } from "./ForecastToolbar.js";
-import type { ForecastState } from "./ForecastToolbar.js";
+import { ForecastToolbar } from "@/features/forecast/ForecastToolbar";
+import type { ForecastState } from "@/features/forecast/config";
 import { IndicatorRow } from "./IndicatorRow.js";
 
 interface Props {

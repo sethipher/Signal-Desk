@@ -1,7 +1,10 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { XIcon } from "lucide-react";
-import engine from "@/lib/engine.js";
+import { indicators } from "@/features/indicators/registry";
+import { strategies } from "@/features/backtesting/strategies";
+import { fee } from "@/features/backtesting/simulation";
+import type { StrategyResult } from "@/features/backtesting/simulation";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -27,9 +30,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import { isMultiLineIndicator } from "./config/indicators";
+import { isMultiLineIndicator } from "@/features/indicators/registry";
 import { studyToken } from "./model";
-import type { Pane, Parameter, StrategyResult, Study, StudyTab } from "./model";
+import type { Pane, Parameter, Study, StudyTab } from "./model";
 
 const NUMBER_INPUT_CLASS =
   "tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none";
@@ -73,22 +76,19 @@ export function Studies({ open, pane, tab, tests, close, change }: StudiesProps)
 
 function StudiesForm({ pane, tab, tests, close, change }: Omit<StudiesProps, "open">) {
   const strategy = tab === "strategies";
-  const options = engine[tab];
-  const optionItems = Object.entries(options).map(([value, item]) => ({
-    value,
-    label: item.name,
-  }));
+  const options = strategy ? strategies : indicators;
+  const optionItems = Object.entries(options).flatMap(([value, item]) => item ? [{ value, label: item.name }] : []);
   const initialKind = optionItems[0]?.value ?? "";
   const [kind, setKind] = useState(initialKind);
   const [values, setValues] = useState<Array<number | string>>(() => {
-    const initialSpecs = strategy ? [...options[initialKind].params, engine.fee] : options[initialKind].params;
+    const initialSpecs = strategy ? [...(options[initialKind]?.params ?? []), fee] : (options[initialKind]?.params ?? []);
     return buildDefaults(initialSpecs);
   });
   const [feedback, setFeedback] = useState("");
-  const specs = strategy ? [...options[kind].params, engine.fee] : options[kind].params;
+  const specs = strategy ? [...(options[kind]?.params ?? []), fee] : (options[kind]?.params ?? []);
 
   function selectKind(nextKind: string) {
-    const nextSpecs = strategy ? [...options[nextKind].params, engine.fee] : options[nextKind].params;
+    const nextSpecs = strategy ? [...(options[nextKind]?.params ?? []), fee] : (options[nextKind]?.params ?? []);
     setKind(nextKind);
     setValues(buildDefaults(nextSpecs));
     setFeedback("");
@@ -104,12 +104,9 @@ function StudiesForm({ pane, tab, tests, close, change }: Omit<StudiesProps, "op
       setFeedback("Enter valid parameter values.");
       return;
     }
-    if (["cross", "smaCross", "macd"].includes(kind) && Number(params[0]) >= Number(params[1])) {
-      setFeedback("Fast length must be shorter than slow length.");
-      return;
-    }
-    if (kind === "reversion" && Number(params[1]) >= Number(params[2])) {
-      setFeedback("The buy threshold must be lower than the sell threshold.");
+    const error = options[kind]?.validate?.(params);
+    if (error) {
+      setFeedback(error);
       return;
     }
     setFeedback("");
@@ -240,7 +237,7 @@ function StudiesForm({ pane, tab, tests, close, change }: Omit<StudiesProps, "op
                 ? study.params.length > 0 ? [`Length ${study.params.join(", ")}`] : []
                 : definition.params.flatMap(([label, , paramValues], j) => {
                   if (typeof paramValues === "object") return [paramValues[String(study.params[j])]];
-                  if (study.kind === "rules" && ((j === 4 && study.params[0] !== "lowRsi") || (j === 5 && study.params[1] !== "highRsi"))) return [];
+                  if (strategy && strategies[study.kind]?.showParameter?.(j, study.params) === false) return [];
                   return [`${label} ${study.params[j]}`];
                 });
               if (strategy) parameters.push(`${study.params.at(-1)} bps per fill`);
