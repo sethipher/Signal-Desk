@@ -30,16 +30,19 @@ export function TitleBar() {
       <div className="flex items-center gap-3">
         <div className="flex items-center gap-2">
           {/* <div className="h-5 w-5 rounded-md bg-glow" /> */}
+          <span className="brand-mark" aria-hidden="true">
+						<i /><i /><i /><i />
+					</span>
           <span className="font-sans text-[10px] uppercase tracking-[0.2em] text-white/90">
             Signal Desk
           </span>
-          <span className="rounded bg-study-2/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-study-2">
+          {/* <span className="rounded bg-study-2/15 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-study-2">
             v{appVersion || '1.0.0'}
-          </span>
+          </span> */}
         </div>
         <div className="hidden items-center gap-2 text-[11px] text-muted-foreground lg:flex">
           <span className={cls('h-2 w-2 rounded-full', dot, backend.status === 'running' && 'shadow-[0_0_8px_currentColor]')} />
-          <span className="capitalize">{backend.status}</span>
+          {/* <span className="capitalize">{backend.status}</span> */}
         </div>
       </div>
 
