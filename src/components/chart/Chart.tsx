@@ -726,10 +726,10 @@ export function Chart(props: ChartProps) {
   const assignedPanes = assignIndicatorPanes(props.indicators);
 
   return (
-  <div className="relative isolate flex flex-1 min-w-0 min-h-[245] min-md:min-h-[285]">
+  <div className="relative isolate flex flex-1 min-w-0 min-h-0 overflow-hidden">
     {/* THE CHART */}
     <div 
-      className="plot flex-1 min-w-0 overflow-clip" 
+      className="plot flex-1 min-w-0 min-h-0 overflow-hidden" 
       ref={container} 
       tabIndex={0} 
       aria-label={`Candlestick chart for ${props.symbol}`} 

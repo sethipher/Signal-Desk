@@ -350,7 +350,7 @@ function Shell() {
 				})();
 
 	return (
-		<div className="flex h-full w-full flex-col">
+		<div className="flex h-full w-full flex-col overflow-hidden">
 			<TitleBar />
 			<TopBar
 				pane={pane}
@@ -366,16 +366,16 @@ function Shell() {
 				onReset={() => setResets(values => values.map((value, i) => i === state.active ? value + 1 : value))}
 				onRefresh={() => setRefreshes(values => values.map((value, i) => i === state.active ? value + 1 : value))}
 			/>
-			<div className="relative flex h-[calc(100%-2.25rem)] w-full">
+			<div className="relative flex min-h-0 flex-1 w-full overflow-hidden">
 				<Sidebar
 					tool={tool}
 					canUndo={Boolean(state.drawings[drawingKey(pane)]?.length)}
 					onUndo={undo}
 					onTool={id => { setDraft(undefined); setTool(tool === id ? "pan" : id); }}
 				/>
-				<main className="relative flex flex-1 flex-col overflow-hidden">
+				<main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
 
-					<section className="flex flex-1 overflow-hidden" aria-label="Chart workspace">
+					<section className="flex min-h-0 min-w-0 flex-1 overflow-hidden" aria-label="Chart workspace">
 						{tool !== "pan" &&
 							<p className="drawing-hint" role="status">
 								{tool === "level" ? "Click a price to place a horizontal level" : draft ? "Click the endpoint of the trendline" : "Click the starting point of the trendline"}

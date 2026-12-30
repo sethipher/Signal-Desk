@@ -26,7 +26,7 @@ export function TitleBar() {
     'bg-muted-foreground';
 
   return (
-    <div className="titlebar-drag relative z-30 flex h-9 select-none items-center justify-between border-b border-border bg-background/95 pl-3 backdrop-blur">
+    <div className="titlebar-drag relative z-30 flex h-9 shrink-0 select-none items-center justify-between border-b border-border bg-background/95 pl-3 backdrop-blur">
       <div className="flex items-center gap-3">
         <div className="flex items-center gap-2">
           {/* <div className="h-5 w-5 rounded-md bg-glow" /> */}

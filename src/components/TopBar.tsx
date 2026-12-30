@@ -26,7 +26,7 @@ interface Props {
 export function TopBar({ pane, active, layout, studyTab, studyPanelOpen, onSymbol, onInterval, onSource,
 	onReset, onRefresh, onStudyTab, onLayout }: Props) {
 	return (
-		<header className="flex items-center justify-between flex-wrap gap-2 py-2 px-3 border-b border-rule">
+		<header className="flex shrink-0 items-center justify-between flex-wrap gap-2 py-2 px-3 border-b border-rule">
 			<div className="flex gap-4">
 				<div className="flex items-center gap-2 pr-3 border-r border-rule">
 					<span className="brand-mark" aria-hidden="true">
