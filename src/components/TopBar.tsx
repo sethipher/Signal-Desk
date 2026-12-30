@@ -1,4 +1,4 @@
-import engine from "@/lib/engine.js";
+import { intervals } from "@/features/market/bars";
 import { supportsSecondInterval } from "../model.js";
 import type { Interval, Layout, Pane, Source, StudyTab } from "../model.js";
 
@@ -64,7 +64,7 @@ export function TopBar({ pane, active, layout, studyTab, studyPanelOpen, onSymbo
 						}
 					</select>
 					<div className="timeframes" role="group" aria-label="Candle interval">
-						{(Object.keys(engine.intervals) as Interval[]).map(interval =>
+						{(Object.keys(intervals) as Interval[]).map(interval =>
 							<button
 								key={interval}
 								type="button"

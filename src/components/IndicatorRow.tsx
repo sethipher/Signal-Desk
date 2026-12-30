@@ -1,6 +1,6 @@
 import { Eye, EyeOff, Settings, X } from "lucide-react";
-import engine from "@/lib/engine.js";
-import { getIndicatorActions, isMultiLineIndicator } from "../config/indicators.js";
+import { indicators } from "@/features/indicators/registry";
+import { getIndicatorActions, isMultiLineIndicator } from "@/features/indicators/registry";
 import { studyToken } from "../model.js";
 import type { Study } from "../model.js";
 import { ChartLegendAction, ChartLegendRow } from "./ChartLegendRow.js";
@@ -20,7 +20,7 @@ export function IndicatorRow({
   onToggle,
   onRemove,
 }: Props) {
-  const definition = engine.indicators[study.kind];
+  const definition = indicators[study.kind];
   if (!definition) return null;
 
   const title = definition.label ?? definition.name;

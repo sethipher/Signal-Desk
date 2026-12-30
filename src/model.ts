@@ -1,3 +1,7 @@
+import { defaultForecastSettings } from "@/features/forecast/config";
+import type { ForecastSettings } from "@/features/forecast/config";
+import type { Drawing } from "@/features/drawings/types";
+export type { Drawing, Tool } from "@/features/drawings/types";
 import { Bar } from "@shared/types";
 export type Interval = "1s" | "1m" | "5m" | "15m" | "1H" | "1D";
 export type Source = "market" | "demo" | "csv";
@@ -14,14 +18,6 @@ export interface Study {
   hiddenLines?: boolean[];
   hidden?: boolean;
 }
-export interface StrategyResult {
-  marks: Array<{ i: number; side: number }>;
-  total: number; 
-  closed: number; 
-  wins: number; 
-  drawdown: number; 
-  open: boolean;
-}
 export interface Pane {
   symbol: string; 
   interval: Interval; 
@@ -31,31 +27,7 @@ export interface Pane {
   strategies: Study[];
 }
 export interface Anchor { t: number; price: number }
-export type Drawing = { kind: "level"; price: number; color?: string; width?: LineThickness } | { kind: "trend"; start: Anchor; end: Anchor };
-export type Tool = "pan" | "trend" | "level";
 export type Layout = 1 | 2 | 4;
-export interface ForecastSettings {
-  showOverlay: boolean;
-  showIndicators: boolean;
-  horizon: number;
-  contextLength: number;
-  sampleCount: number;
-  temperature: number;
-  topP: number;
-  includeForming: boolean;
-  deterministic: boolean;
-}
-export const defaultForecastSettings: ForecastSettings = {
-  showOverlay: true,
-  showIndicators: true,
-  horizon: 5,
-  contextLength: 256,
-  sampleCount: 4,
-  temperature: 1.0,
-  topP: 0.9,
-  includeForming: true,
-  deterministic: true
-};
 export interface Workspace {
   version: number; 
   layout: Layout; 
