@@ -10,6 +10,15 @@ import { createIndicatorsController } from "@/features/indicators/controller";
 import { createForecastController } from "@/features/forecast/controller";
 import { createMarkersController } from "@/features/backtesting/markers";
 
+function candlePriceFormat(bars: Bar[]) {
+  const sample = bars.at(-1)?.c ?? 0;
+  const abs = Math.abs(sample);
+  if (abs > 0 && abs < 0.0001) return { type: "price" as const, precision: 8, minMove: 0.00000001 };
+  if (abs > 0 && abs < 0.01) return { type: "price" as const, precision: 6, minMove: 0.000001 };
+  if (abs > 0 && abs < 1) return { type: "price" as const, precision: 5, minMove: 0.00001 };
+  return { type: "price" as const, precision: 2, minMove: 0.01 };
+}
+
 export function createChartHost(
   host: HTMLDivElement,
   props: ChartProps,
@@ -27,6 +36,7 @@ export function createChartHost(
   let displayed: Bar[] = [];
   let previous: ChartProps | undefined;
   let previousForming: Bar | null = null;
+  let previousPrecision = -1;
   const crosshair = createCrosshair(chart, candles, () => displayed, forecast.hovered, publish.hover);
 
   function sync(next: ChartProps, liveBar = next.market.getForming()) {
@@ -62,6 +72,13 @@ export function createChartHost(
       const bars = forming ? [...next.bars, forming] : next.bars;
       viewport.replace(displayed, bars);
       displayed = bars;
+      if (bars.length) {
+        const format = candlePriceFormat(bars);
+        if (format.precision !== previousPrecision) {
+          previousPrecision = format.precision;
+          candles.applyOptions({ priceFormat: format });
+        }
+      }
       candles.setData(displayed.map(candle));
     } else if (formingChanged && forming) {
       if (displayed === next.bars) displayed = [...displayed];

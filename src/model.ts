@@ -28,6 +28,9 @@ export interface Pane {
 }
 export interface Anchor { t: number; price: number }
 export type Layout = 1 | 2 | 4;
+export const defaultFavorites = ["BTC-USD", "ETH-USD", "SOL-USD", "XRP-USD"];
+export const symbolPattern = /^[A-Z0-9][A-Z0-9.]{0,14}(?:-[A-Z0-9]{2,8})?$/;
+
 export interface Workspace {
   version: number; 
   layout: Layout; 
@@ -36,14 +39,21 @@ export interface Workspace {
   panes: Pane[];
   drawings: Record<string, Drawing[]>;
   forecast: ForecastSettings;
+  favorites: string[];
+  recentSymbols: string[];
 }
 
 export const storageKey = "signal-desk-v1";
 export const drawingKey = (pane: Pane) => pane.source + ":" + pane.symbol;
 export const emptyDrawings: Drawing[] = [];
-export const formatPrice = (value: number) => value.toLocaleString("en-US", {
-  minimumFractionDigits: 2, maximumFractionDigits: value < 1 ? 6 : 2
-});
+export const formatPrice = (value: number) => {
+  const abs = Math.abs(value);
+  const maximumFractionDigits = abs === 0 ? 2 : abs < 0.0001 ? 8 : abs < 1 ? 6 : 2;
+  return value.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits,
+  });
+};
 export const studyToken = (index: number) => "--study-" + (index % 5 + 1);
 export const cssColor = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
@@ -63,7 +73,13 @@ export function loadWorkspace(): Workspace {
         version: 2, 
         active: Math.max(0, Math.min(saved.layout - 1, saved.active || 0)), 
         drawings: saved.drawings ?? {},
-        forecast: { ...defaultForecastSettings, ...saved.forecast }
+        forecast: { ...defaultForecastSettings, ...saved.forecast },
+        favorites: Array.isArray(saved.favorites)
+          ? saved.favorites.filter((item): item is string => typeof item === "string" && symbolPattern.test(item))
+          : [...defaultFavorites],
+        recentSymbols: Array.isArray(saved.recentSymbols)
+          ? saved.recentSymbols.filter((item): item is string => typeof item === "string" && symbolPattern.test(item))
+          : []
       };
     }
   } catch { }
@@ -82,6 +98,8 @@ export function loadWorkspace(): Workspace {
     tab: "indicators", 
     drawings: {},
     forecast: { ...defaultForecastSettings },
+    favorites: [...defaultFavorites],
+    recentSymbols: [],
     panes: defaults.map(([symbol, interval, source], index) => ({
       symbol, 
       interval, 

@@ -6,6 +6,8 @@ import type {
   MarketBarsResponse,
   MarketCredentialsStatus,
   MarketStatus,
+  MarketSymbol,
+  MarketSymbolsResponse,
   MarketTrade,
   MarketTradesResponse,
 } from "../../shared/types";
@@ -51,9 +53,28 @@ async function getCredentials(): Promise<MarketCredentials> {
   return { key, secret };
 }
 
+const popularBases = [
+  "BTC", "ETH", "SOL", "XRP", "DOGE", "ADA", "AVAX", "LINK", "LTC", "SUI",
+  "DOT", "UNI", "BCH", "ATOM", "NEAR", "SHIB", "PEPE", "ARB", "OP", "AAVE",
+  "XLM", "HBAR", "FIL", "APT", "BONK", "POL",
+];
+const popularRank = new Map(popularBases.map((base, index) => [base, index]));
+const quoteRank = new Map([["USD", 0], ["USDC", 1], ["EUR", 2], ["GBP", 3], ["BTC", 4], ["ETH", 5]]);
+
+interface CoinbaseProduct {
+  id?: string;
+  base_currency?: string;
+  quote_currency?: string;
+  display_name?: string;
+  quote_increment?: string;
+  status?: string;
+  trading_disabled?: boolean;
+  cancel_only?: boolean;
+}
+
 export function clearMarketCache(): void {
   for (const key of cache.keys()) {
-    if (!key.includes("-")) cache.delete(key);
+    if (!key.includes("-") && key !== "coinbase:products") cache.delete(key);
   }
 }
 
@@ -268,6 +289,46 @@ export async function getMarketTrades(symbol: string): Promise<ActionResult<Mark
     return { ok: true, data: { trades } };
   } catch (error) {
     const message = error instanceof DataError ? error.message : "Unexpected data or server error. Try refreshing.";
+    return { ok: false, message };
+  }
+}
+
+export async function getMarketSymbols(force = false): Promise<ActionResult<MarketSymbolsResponse>> {
+  if (force) cache.delete("coinbase:products");
+  try {
+    const data = await cached<MarketSymbolsResponse>("coinbase:products", 60 * 60 * 1000, async now => {
+      const raw: CoinbaseProduct[] = await request("https://api.exchange.coinbase.com/products", "Coinbase");
+      const symbols: MarketSymbol[] = [];
+      for (const product of Array.isArray(raw) ? raw : []) {
+        const id = typeof product.id === "string" ? product.id.toUpperCase() : "";
+        const base = typeof product.base_currency === "string" ? product.base_currency.toUpperCase() : "";
+        const quote = typeof product.quote_currency === "string" ? product.quote_currency.toUpperCase() : "";
+        if (!id || !base || !quote || !symbolPattern.test(id)) continue;
+        if (product.status !== "online" || product.trading_disabled || product.cancel_only) continue;
+        const inc = Number(product.quote_increment);
+        symbols.push({
+          symbol: id,
+          base,
+          quote,
+          displayName: typeof product.display_name === "string" && product.display_name ? product.display_name : `${base}/${quote}`,
+          quoteIncrement: Number.isFinite(inc) && inc > 0 ? inc : undefined,
+          source: "coinbase",
+        });
+      }
+      symbols.sort((a, b) => {
+        const qa = quoteRank.get(a.quote) ?? 99;
+        const qb = quoteRank.get(b.quote) ?? 99;
+        if (qa !== qb) return qa - qb;
+        const pa = popularRank.get(a.base) ?? 999;
+        const pb = popularRank.get(b.base) ?? 999;
+        if (pa !== pb) return pa - pb;
+        return a.symbol.localeCompare(b.symbol);
+      });
+      return { symbols, updatedAt: now };
+    });
+    return { ok: true, data };
+  } catch (error) {
+    const message = error instanceof DataError ? error.message : "Could not load Coinbase pairs.";
     return { ok: false, message };
   }
 }

@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain, shell } from "electron";
 import type { ActionResult, AlpacaCredentialsRequest, AppState, ForecastRequest, ForecastResult, MarketBarsRequest } from "../shared/types";
 import { clearAlpacaCredentials, saveAlpacaCredentials } from "./system/credentials-store";
-import { clearMarketCache, getMarketBars, getMarketCredentialsStatus, getMarketStatus, getMarketTrades, testAlpacaCredentials } from "./system/market-api";
+import { clearMarketCache, getMarketBars, getMarketCredentialsStatus, getMarketStatus, getMarketSymbols, getMarketTrades, testAlpacaCredentials } from "./system/market-api";
 import { pythonBackend } from "./system/python-backend";
 import * as store from './system/settings-store';
 import { setStartWithWindows } from "./system/autostart";
@@ -81,6 +81,12 @@ export function registerIpc(): void {
         return err("Market data is available from the chart window.");
       }
       return getMarketTrades(symbol);
+    });
+    ipcMain.handle('market:symbols', async (event, force?: boolean) => {
+      if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame) {
+        return err("Market data is available from the chart window.");
+      }
+      return getMarketSymbols(Boolean(force));
     });
     ipcMain.handle('market:credentials', (event) => {
       if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame) {

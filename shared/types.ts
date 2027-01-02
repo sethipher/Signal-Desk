@@ -114,6 +114,20 @@ export interface MarketTradesResponse {
   trades: MarketTrade[];
 }
 
+export interface MarketSymbol {
+  symbol: string;
+  base: string;
+  quote: string;
+  displayName: string;
+  quoteIncrement?: number;
+  source: "coinbase";
+}
+
+export interface MarketSymbolsResponse {
+  symbols: MarketSymbol[];
+  updatedAt: number;
+}
+
 
 //#endregion
 
@@ -126,6 +140,7 @@ export interface SignalDeskApi {
     status: () => Promise<ActionResult<MarketStatus>>;
     bars: (request: MarketBarsRequest) => Promise<ActionResult<MarketBarsResponse>>;
     trades: (symbol: string) => Promise<ActionResult<MarketTradesResponse>>;
+    symbols: (force?: boolean) => Promise<ActionResult<MarketSymbolsResponse>>;
     credentials: () => Promise<ActionResult<MarketCredentialsStatus>>;
     saveCredentials: (request: AlpacaCredentialsRequest) => Promise<ActionResult<MarketCredentialsStatus>>;
     clearCredentials: () => Promise<ActionResult<MarketCredentialsStatus>>;

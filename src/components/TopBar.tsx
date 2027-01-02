@@ -1,9 +1,8 @@
+import { ChevronDown, Search } from "lucide-react";
 import { intervals } from "@/features/market/bars";
 import { supportsSecondInterval } from "../model.js";
-import type { Interval, Layout, Pane, Source, StudyTab } from "../model.js";
+import type { Interval, Layout, Pane, StudyTab } from "../model.js";
 
-const cryptoMarkets = ["BTC-USD", "ETH-USD", "SOL-USD", "XRP-USD"];
-const suggestions = [...cryptoMarkets, "AAPL", "SPY", "NVDA"];
 const chartLayouts: Array<[Layout, string, string]> = [
 	[1, "Single chart", "one"], [2, "Split charts", "two"], [4, "Quad charts", "four"]
 ];
@@ -14,55 +13,31 @@ interface Props {
 	layout: Layout;
 	studyTab: StudyTab;
 	studyPanelOpen: boolean;
-	onSymbol(symbol: string): void;
+	onOpenSymbolPicker(): void;
 	onInterval(interval: Interval): void;
-	onSource(source: Source): void;
 	onReset(): void;
 	onRefresh(): void;
 	onStudyTab(tab: StudyTab): void;
 	onLayout(layout: Layout): void;
 }
 
-export function TopBar({ pane, active, layout, studyTab, studyPanelOpen, onSymbol, onInterval, onSource,
+export function TopBar({ pane, active, layout, studyTab, studyPanelOpen, onOpenSymbolPicker, onInterval,
 	onReset, onRefresh, onStudyTab, onLayout }: Props) {
 	return (
 		<header className="flex shrink-0 items-center justify-between flex-wrap gap-2 py-2 px-3 border-b border-rule">
 			<div className="flex gap-4">
-				{/* <div className="flex items-center gap-2 pr-3 border-r border-rule">
-					<span className="brand-mark" aria-hidden="true">
-						<i /><i /><i /><i />
-					</span>
-					<h1 className="font-[0.875rem]">Signal Desk</h1>
-				</div> */}
 				<div id="chart-controls" className="flex items-center flex-wrap gap-1" aria-label="Active chart controls">
-					{/* <form
-					className="ticker-form" 
-					key={`${active}:${pane.symbol}`} 
-					onSubmit={event => {
-						event.preventDefault();
-						const symbol = String(new FormData(event.currentTarget).get("symbol")).trim().toUpperCase();
-						onSymbol(cryptoMarkets.find(market => market === `${symbol}-USD`) ?? symbol);
-					}}
-				>
-					<input type="text" name="symbol" aria-label={`Ticker for chart ${active + 1}`} list="known-tickers"
-						defaultValue={pane.symbol} maxLength={24} spellCheck={false} required />
-					<button>Go</button>
-				</form> */}
-					<datalist id="known-tickers">
-						{suggestions.map(symbol => <option key={symbol} value={symbol} />)}
-					</datalist>
-					<select
-						aria-label="Crypto markets"
-						value={cryptoMarkets.includes(pane.symbol) ? pane.symbol : ""}
-						onChange={event => onSymbol(event.target.value)}
+					<button
+						type="button"
+						className="inline-flex items-center gap-2 font-numbers font-semibold"
+						aria-label={`Search ticker for chart ${active + 1} (Ctrl+K)`}
+						title="Search crypto pairs or stock tickers (Ctrl+K)"
+						onClick={onOpenSymbolPicker}
 					>
-						<option value="" disabled>Crypto markets</option>
-						{cryptoMarkets.map(symbol =>
-							<option key={symbol} value={symbol}>
-								{symbol}
-							</option>)
-						}
-					</select>
+						<Search size={13} className="text-muted-foreground" aria-hidden="true" />
+						<span>{pane.symbol}</span>
+						<ChevronDown size={13} className="text-muted-foreground" aria-hidden="true" />
+					</button>
 					<div className="timeframes" role="group" aria-label="Candle interval">
 						{(Object.keys(intervals) as Interval[]).map(interval =>
 							<button
@@ -76,11 +51,6 @@ export function TopBar({ pane, active, layout, studyTab, studyPanelOpen, onSymbo
 							</button>
 						)}
 					</div>
-					{/* <select aria-label="Data source" value={pane.source} onChange={event => onSource(event.target.value as Source)}>
-					<option value="market">Market</option>
-					<option value="demo">Demo</option>
-					<option value="csv">CSV</option>
-				</select> */}
 					<button title="Return to the latest candles and reset zoom" onClick={onReset}>
 						Reset
 					</button>

@@ -10,13 +10,14 @@ import { SettingsModal } from "./components/SettingsModal";
 import type { SettingsSchema } from "./components/SettingsModal";
 import { RightSidebar } from "./components/RightSidebar";
 import { Sidebar } from "./components/SideBar";
+import { SymbolPicker } from "./components/SymbolPicker";
 import { TopBar } from "./components/TopBar";
 import { useMarket } from "@/features/market/useMarket";
 import { buildIndicatorSettings } from "@/features/indicators/settings";
 import { useForecast } from "@/features/forecast/useForecast";
 import { buildForecastSettings } from "@/features/forecast/settings";
 import type { ForecastSettings } from "@/features/forecast/config";
-import { drawingKey, emptyDrawings, loadWorkspace, storageKey, supportsSecondInterval } from "./model";
+import { drawingKey, emptyDrawings, loadWorkspace, storageKey, supportsSecondInterval, symbolPattern } from "./model";
 import type { Anchor, Drawing, Interval, Layout, Pane, Source, Study, StudyTab, Tool } from "./model";
 import { TitleBar } from "./components/TitleBar.js";
 import { ToastProvider } from "./state/ToastProvider.js";
@@ -142,6 +143,7 @@ type SettingsTarget =
 function Shell() {
 	const [state, setState] = useState(loadWorkspace);
 	const [panel, setPanel] = useState(false);
+	const [symbolPickerOpen, setSymbolPickerOpen] = useState(false);
 	const [appSettingsOpen, setAppSettingsOpen] = useState(false);
 	const [settingsTarget, setSettingsTarget] = useState<SettingsTarget | null>(null);
 	const [tool, setTool] = useState<Tool>("pan");
@@ -166,7 +168,13 @@ function Shell() {
 	}, [state]);
 	useEffect(() => {
 		const key = (event: KeyboardEvent) => {
-			if (dialog.current?.open || appSettingsOpen || settingsTarget || panel) return;
+			if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+				if (appSettingsOpen || settingsTarget) return;
+				event.preventDefault();
+				setSymbolPickerOpen(open => !open);
+				return;
+			}
+			if (dialog.current?.open || appSettingsOpen || settingsTarget || panel || symbolPickerOpen) return;
 			const shortcut = drawingToolEntries.find(([, definition]) => definition.shortcut?.matches(event));
 			if (!shortcut) return;
 			const [id, definition] = shortcut;
@@ -196,7 +204,7 @@ function Shell() {
 		return () => {
 			document.removeEventListener("keydown", key, true);
 		};
-	}, [appSettingsOpen, settingsTarget, panel]);
+	}, [appSettingsOpen, settingsTarget, panel, symbolPickerOpen]);
 
 	function updatePane(index: number, patch: Partial<Pane>) {
 		setState(previous => ({
@@ -217,13 +225,41 @@ function Shell() {
 		setSymbolError("");
 		setState(previous => ({ ...previous, layout, active: Math.min(previous.active, layout - 1) }));
 	}
-	function chooseSymbol(symbol: string) {
-		if (!/^[A-Z0-9][A-Z0-9.]{0,14}(?:-[A-Z0-9]{2,8})?$/.test(symbol)) {
+	function chooseSymbol(raw: string, options?: { source?: Source }) {
+		const symbol = raw.trim().toUpperCase();
+		if (!symbolPattern.test(symbol)) {
 			setSymbolError("Use a ticker like AAPL or a crypto pair like BTC-USD.");
 			return;
 		}
 		setSymbolError("");
-		updatePane(state.active, { symbol, source: pane.source === "csv" && symbol !== pane.symbol ? "demo" : pane.source });
+		setState(previous => {
+			const current = previous.panes[previous.active];
+			const nextSource = options?.source ?? (current.source === "csv" && symbol !== current.symbol ? "demo" : current.source);
+			const recentSymbols = [symbol, ...previous.recentSymbols.filter(item => item !== symbol)].slice(0, 10);
+			return {
+				...previous,
+				recentSymbols,
+				panes: previous.panes.map((item, i) => {
+					if (i !== previous.active) return item;
+					const next = { ...item, symbol, source: nextSource };
+					if (next.interval === "1s" && next.source === "market" && !supportsSecondInterval(next.symbol, next.source)) {
+						next.interval = "1m";
+					}
+					return next;
+				})
+			};
+		});
+	}
+	function toggleFavorite(symbol: string) {
+		setState(previous => {
+			const exists = previous.favorites.includes(symbol);
+			return {
+				...previous,
+				favorites: exists
+					? previous.favorites.filter(item => item !== symbol)
+					: [symbol, ...previous.favorites]
+			};
+		});
 	}
 	function chooseInterval(interval: Interval) {
 		updatePane(state.active, { interval });
@@ -343,9 +379,8 @@ function Shell() {
 				layout={state.layout}
 				studyTab={state.tab}
 				studyPanelOpen={panel}
-				onSymbol={chooseSymbol}
+				onOpenSymbolPicker={() => setSymbolPickerOpen(true)}
 				onInterval={chooseInterval}
-				onSource={chooseSource}
 				onStudyTab={chooseTab}
 				onLayout={chooseLayout}
 				onReset={() => setResets(values => values.map((value, i) => i === state.active ? value + 1 : value))}
@@ -423,6 +458,16 @@ function Shell() {
 				<SettingsModal
 					settings={activeSettings}
 					onClose={() => setSettingsTarget(null)}
+				/>
+				<SymbolPicker
+					open={symbolPickerOpen}
+					currentSymbol={pane.symbol}
+					activePaneIndex={state.active}
+					favorites={state.favorites}
+					recentSymbols={state.recentSymbols}
+					onClose={() => setSymbolPickerOpen(false)}
+					onSelect={chooseSymbol}
+					onToggleFavorite={toggleFavorite}
 				/>
 			</div>
 		</div>
